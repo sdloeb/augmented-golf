@@ -7,6 +7,7 @@ import {
     islandGreenSink
 } from './HoleLayout.js';
 import { FRINGE_WIDTH_UNITS, fringeOuterRadius } from './PuttingSystem.js';
+import { pointInPolygon, minEdgeDistSq } from './HazardFactory.js';
 
 // Ground surfaces are separate functions. deformCourse calls them in the
 // same order the old loop used, with the same heights.
@@ -89,25 +90,10 @@ function sandAtPoint(worldX, worldZ, sandTraps) {
             const b = sand.userData.fastBox;
             if (worldX < b.minX || worldX > b.maxX || worldZ < b.minZ || worldZ > b.maxZ) return;
         }
-        if (sand.userData && sand.userData.isPolygon) {
+if (sand.userData && sand.userData.isPolygon) {
             const points = sand.userData.points;
-            let inside = false;
-            let minEdgeDistSq = Infinity;
-            for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-                const xi = points[i].x, zi = points[i].z;
-                const xj = points[j].x, zj = points[j].z;
-                const intersect = ((zi > worldZ) !== (zj > worldZ))
-                    && (worldX < (xj - xi) * (worldZ - zi) / (zj - zi) + xi);
-                if (intersect) inside = !inside;
-                const l2 = (xi - xj) * (xi - xj) + (zi - zj) * (zi - zj) || 0.001;
-                let t = ((worldX - xi) * (xj - xi) + (worldZ - zi) * (zj - zi)) / l2;
-                t = Math.max(0, Math.min(1, t));
-                const projX = xi + t * (xj - xi);
-                const projZ = zi + t * (zj - zi);
-                const distSq = (worldX - projX) * (worldX - projX) + (worldZ - projZ) * (worldZ - projZ);
-                if (distSq < minEdgeDistSq) minEdgeDistSq = distSq;
-            }
-            const currentEdgeDist = Math.sqrt(minEdgeDistSq);
+            const inside = pointInPolygon(points, worldX, worldZ);
+            const currentEdgeDist = Math.sqrt(minEdgeDistSq(points, worldX, worldZ));
             if (currentEdgeDist < shortestDistToBunkerEdge) shortestDistToBunkerEdge = currentEdgeDist;
             const distOut = inside ? -currentEdgeDist : currentEdgeDist;
             if (distOut < minDistOutsideBunker) minDistOutsideBunker = distOut;
@@ -116,6 +102,7 @@ function sandAtPoint(worldX, worldZ, sandTraps) {
                 const depth = sand.userData.depth || 0.6;
                 if (depth > activeSandDepth) activeSandDepth = depth;
             }
+            
         } else {
             const dxS = worldX - sand.position.x;
             const dzS = worldZ - sand.position.z;

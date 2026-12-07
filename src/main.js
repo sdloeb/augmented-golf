@@ -48,8 +48,9 @@ import {
     getGreenTouch,
     fringeOuterRadius,
     formatLeftoverDisplay,
-    shouldHideFlag,
-    isPuttingLie
+  shouldHideFlag,
+    isPuttingLie,
+    greenRadiusAt
 } from './PuttingSystem.js';
 
 // Floor/fairway vertex spacing is unchanged
@@ -62,21 +63,8 @@ const COURSE_HEIGHT_CELL = 1.0;
 
 
 window.getGreenRadiusAtAngle = function (angle, baseRadius, shapeType) {
-    if (!shapeType || shapeType === 'circle') return baseRadius;
-    if (shapeType === 'oval') {
-        return baseRadius * (1.0 + 0.24 * Math.cos(angle * 2));
-    }
-    if (shapeType === 'kidney') {
-        // AMPLIFIED: Increased coefficients from 0.16/0.08 to 0.26/0.18 to force an unmistakable, 
-        // high-contrast deep bean indentation visible from any camera zoom angle
-        return baseRadius * (1.0 + 0.26 * Math.sin(angle) + 0.18 * Math.cos(angle * 2));
-    }
-    if (shapeType === 'wavy') {
-        return baseRadius * (1.0 + 0.12 * Math.sin(angle * 3) + 0.04 * Math.cos(angle * 5));
-    }
-    return baseRadius;
+    return greenRadiusAt(angle, baseRadius, shapeType);
 };
-
 
 
 

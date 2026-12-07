@@ -46,11 +46,19 @@ export function chipAdjustedYards(gameDistance) {
 }
 
 export function greenRadiusAt(angle, baseRadius, shapeType) {
-    if (typeof window !== 'undefined' && typeof window.getGreenRadiusAtAngle === 'function') {
-        return window.getGreenRadiusAtAngle(angle, baseRadius, shapeType);
+    if (!shapeType || shapeType === 'circle') return baseRadius;
+    if (shapeType === 'oval') {
+        return baseRadius * (1.0 + 0.24 * Math.cos(angle * 2));
+    }
+    if (shapeType === 'kidney') {
+        return baseRadius * (1.0 + 0.26 * Math.sin(angle) + 0.18 * Math.cos(angle * 2));
+    }
+    if (shapeType === 'wavy') {
+        return baseRadius * (1.0 + 0.12 * Math.sin(angle * 3) + 0.04 * Math.cos(angle * 5));
     }
     return baseRadius;
 }
+
 
 export function getGreenTouch(worldX, worldZ, greenX, greenZ) {
     const dx = worldX - greenX;

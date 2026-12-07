@@ -474,3 +474,58 @@ export function getWaterCliff(config) {
     if (config.terrain && config.terrain.cliff) return config.terrain.cliff;
     return null;
 }
+
+export function getActiveHoleOB(config, gz) {
+    if (config && config.customOOB) {
+        const oob = config.customOOB;
+        if (oob.type === 'rectangle') {
+            return {
+                getLeftOB: () => oob.minX,
+                getRightOB: () => oob.maxX,
+                frontOB: oob.minZ,
+                backOB: oob.maxZ
+            };
+        } else if (oob.type === 'stepped') {
+            return {
+                getLeftOB: (z) => z < oob.splitZ ? oob.wideMinX : oob.narrowMinX,
+                getRightOB: (z) => z < oob.splitZ ? oob.wideMaxX : oob.narrowMaxX,
+                frontOB: oob.minZ,
+                backOB: oob.maxZ
+            };
+        } else if (oob.type === 'l_shape') {
+            const l1 = oob.leg1;
+            const l2 = oob.leg2;
+            return {
+                getLeftOB: () => l1.minX,
+                getRightOB: (z) => z <= l2.maxZ ? l2.maxX : l1.maxX,
+                frontOB: Math.min(l1.minZ, l2.minZ),
+                backOB: Math.max(l1.maxZ, l2.maxZ)
+            };
+        }
+    }
+
+    const neighbor = config && config.water && config.water.neighborOOB;
+    if (neighbor) {
+        return {
+            getLeftOB: (z) => {
+                if (z >= neighbor.leftHighZ) return neighbor.leftHighX;
+                if (z >= neighbor.leftMidZ) {
+                    const t = (neighbor.leftHighZ - z) / neighbor.leftMidSpan;
+                    return neighbor.leftHighX + (neighbor.leftMidX - neighbor.leftHighX) * t;
+                }
+                const t = (neighbor.leftMidZ - z) / neighbor.leftEndSpan;
+                return neighbor.leftMidX + neighbor.leftEndDelta * t;
+            },
+            getRightOB: () => neighbor.rightX,
+            frontOB: gz - neighbor.frontPad,
+            backOB: neighbor.backZ
+        };
+    }
+
+    return {
+        getLeftOB: () => -70.0,
+        getRightOB: () => 70.0,
+        frontOB: gz - 40.0,
+        backOB: 30.0
+    };
+}
