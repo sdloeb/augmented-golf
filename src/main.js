@@ -3346,22 +3346,22 @@ function animate() {
 
                 setTimeout(() => {
                     ball.visible = true;
-                    alert("One stroke penalty! 🍃 Your ball got stuck in a bush.");
+                   window.showPenaltyNotice("One stroke penalty! 🍃 Your ball got stuck in a bush.", () => {
+                        ball.position.x = physics.bushResetX;
+                        ball.position.z = physics.bushResetZ;
+                        ball.position.y = physics.getGroundHeight(ball.position.x, ball.position.z) + 0.25;
+                        ball.visible = true;
 
-                    ball.position.x = physics.bushResetX;
-                    ball.position.z = physics.bushResetZ;
-                    ball.position.y = physics.getGroundHeight(ball.position.x, ball.position.z) + 0.25;
-                    ball.visible = true;
+                        const dirX = holePosition.x - ball.position.x;
+                        const dirZ = holePosition.z - ball.position.z;
+                        const length = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
+                        const backX = -(dirX / length) * 7.5;
+                        const backZ = -(dirZ / length) * 7.5;
+                        cameraTargetPos.set(ball.position.x + backX, ball.position.y + 1.8, ball.position.z + backZ);
+                        cameraLookAt.set(ball.position.x + (dirX / length) * 12.0, ball.position.y, ball.position.z + (dirZ / length) * 12.0);
 
-                    const dirX = holePosition.x - ball.position.x;
-                    const dirZ = holePosition.z - ball.position.z;
-                    const length = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
-                    const backX = -(dirX / length) * 7.5;
-                    const backZ = -(dirZ / length) * 7.5;
-                    cameraTargetPos.set(ball.position.x + backX, ball.position.y + 1.8, ball.position.z + backZ);
-                    cameraLookAt.set(ball.position.x + (dirX / length) * 12.0, ball.position.y, ball.position.z + (dirZ / length) * 12.0);
-
-                    updateDistanceDisplay();
+                        updateDistanceDisplay();
+                    });
                 }, 30);
             }
         }
@@ -3417,43 +3417,43 @@ function animate() {
         document.getElementById('strokeText').innerText = strokeCount;
 
         setTimeout(() => {
-            alert(`Out of Bounds! 🏳️ One stroke penalty. Dropping back where you last hit.`);
+           window.showPenaltyNotice(`Out of Bounds! 🏳️ One stroke penalty. Dropping back where you last hit.`, () => {
+                ball.position.x = window.shotStartX !== undefined ? window.shotStartX : 0;
+                ball.position.z = window.shotStartZ !== undefined ? window.shotStartZ : 10;
+                const ballRadius = 0.25 * ball.scale.x;
+                const terrainH = physics.getGroundHeight(ball.position.x, ball.position.z);
+                let obRestY = terrainH + ballRadius;
 
-            ball.position.x = window.shotStartX !== undefined ? window.shotStartX : 0;
-            ball.position.z = window.shotStartZ !== undefined ? window.shotStartZ : 10;
-            const ballRadius = 0.25 * ball.scale.x;
-            const terrainH = physics.getGroundHeight(ball.position.x, ball.position.z);
-            let obRestY = terrainH + ballRadius;
+                if (physics.currentSurface === 'Sand Trap' || physics.isBallInSand()) {
+                    obRestY = terrainH + 0.02 + ballRadius - 0.025;
+                } else if (physics.currentSurface === 'Rough') {
 
-            if (physics.currentSurface === 'Sand Trap' || physics.isBallInSand()) {
-                obRestY = terrainH + 0.02 + ballRadius - 0.025;
-            } else if (physics.currentSurface === 'Rough') {
-
-            }
-            ball.position.y = obRestY;
-            ball.visible = true;
-
-            if (teeBox && window.shotStartZ !== undefined && window.shotStartZ > 5.0) {
-                teeBox.visible = true;
-                if (golfTee) {
-                    golfTee.position.set(ball.position.x, physics.getGroundHeight(ball.position.x, ball.position.z) + 0.131, ball.position.z);
-                    golfTee.visible = true;
                 }
-            }
+                ball.position.y = obRestY;
+                ball.visible = true;
 
-            // Re-align the camera safely behind the ball looking toward the hole cup
-            const dirX = holePosition.x - ball.position.x;
-            const dirZ = holePosition.z - ball.position.z;
-            const length = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
-            const backX = -(dirX / length) * 7.5;
-            const backZ = -(dirZ / length) * 7.5;
-            cameraTargetPos.set(ball.position.x + backX, ball.position.y + 1.8, ball.position.z + backZ);
-            cameraLookAt.set(ball.position.x + (dirX / length) * 12.0, ball.position.y, ball.position.z + (dirZ / length) * 12.0);
+                if (teeBox && window.shotStartZ !== undefined && window.shotStartZ > 5.0) {
+                    teeBox.visible = true;
+                    if (golfTee) {
+                        golfTee.position.set(ball.position.x, physics.getGroundHeight(ball.position.x, ball.position.z) + 0.131, ball.position.z);
+                        golfTee.visible = true;
+                    }
+                }
 
-            // Re-verify the stroke UI display text is forced visible after the alert closes
-            document.getElementById('strokeText').innerText = strokeCount;
-            updateDistanceDisplay();
-            isOutOfBoundsResetting = false;
+                // Re-align the camera safely behind the ball looking toward the hole cup
+                const dirX = holePosition.x - ball.position.x;
+                const dirZ = holePosition.z - ball.position.z;
+                const length = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
+                const backX = -(dirX / length) * 7.5;
+                const backZ = -(dirZ / length) * 7.5;
+                cameraTargetPos.set(ball.position.x + backX, ball.position.y + 1.8, ball.position.z + backZ);
+                cameraLookAt.set(ball.position.x + (dirX / length) * 12.0, ball.position.y, ball.position.z + (dirZ / length) * 12.0);
+
+                // Re-verify the stroke UI display text is forced visible after the notice closes
+                document.getElementById('strokeText').innerText = strokeCount;
+                updateDistanceDisplay();
+                isOutOfBoundsResetting = false;
+            });
         }, 30);
         return;
     }

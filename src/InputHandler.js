@@ -125,9 +125,10 @@ export class InputHandler {
         if (this.gaugeFill) {
             this.gaugeFill.style.height = `${currentPull * 100}%`;
         }
-        if (club.isGreen) {
+      if (club.isGreen) {
             const maxFeet = this.getPutterMaxFeet();
             const feet = Math.round(currentPull * maxFeet);
+            this.gaugeLabel.innerText = `${club.name}: ${feet} ft`;
         } else {
             const yards = Math.round(currentPull * club.maxYards);
             this.gaugeLabel.innerText = `${club.name}: ${yards} yds`;
@@ -344,12 +345,9 @@ export class InputHandler {
             this.gaugeFill.style.height = `${pullRatio * 100}%`;
 
 
-            if (club.isGreen) {
+        if (club.isGreen) {
                 const maxFeet = this.getPutterMaxFeet();
                 const feet = Math.round(pullRatio * maxFeet);
-                this.gaugeLabel.innerText = `${club.name}: ${feet} ft`;
-            } else if (window.isBumpOn && (this.getDistance ? this.getDistance() : 30) < 25) {
-                const feet = Math.round(pullRatio * club.maxYards * 3);
                 this.gaugeLabel.innerText = `${club.name}: ${feet} ft`;
             } else if (window.isBumpOn && (this.getDistance ? this.getDistance() : 30) < 25) {
                 const feet = Math.round(pullRatio * club.maxYards * 3);

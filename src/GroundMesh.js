@@ -192,20 +192,20 @@ function applyFairwayHeight(calculatedHeightIn, targetMesh, fairway, uvAttr, i, 
         const hiddenFairwayH = floorHeight - 0.10;
         const mask = currentHoleConfig && currentHoleConfig.fairwayMask;
         const meetsGreen = !mask || (mask.meetGreen !== false && !mask.islandGreenSink);
-        // Distance in front of the green center. Positive toward the tee.
+     // Distance in front of the green center. Positive toward the tee.
         const frontSpan = Math.max(0, -approachDot);
-        // Full fairway width until just before the collar, then a tongue
-        // narrower than the green so the sides stay rough.
-        const tongue = Math.min(fW, Math.max(3.5, activeR * 0.55));
-        const mouthStart = fringeR + 5;
+        // Keep a wide approach throat into the fringe/green instead of pinching to a narrow point
+        // that stair-steps across terrain grid quads.
+        const tongue = Math.min(fW, Math.max(fW * 0.72, activeR * 0.75));
+        const mouthStart = fringeR + 8;
         let visibleHalf = fW;
         if (meetsGreen && frontSpan < mouthStart) {
-            if (frontSpan <= activeR) {
-                visibleHalf = 0;
+            if (frontSpan <= activeR * 0.5) {
+                visibleHalf = tongue * 0.5;
             } else if (frontSpan <= fringeR) {
-                const t = (frontSpan - activeR) / Math.max(0.001, fringeR - activeR);
+                const t = (frontSpan - activeR * 0.5) / Math.max(0.001, fringeR - activeR * 0.5);
                 const s = t * t * (3 - 2 * t);
-                visibleHalf = tongue * s;
+                visibleHalf = THREE.MathUtils.lerp(tongue * 0.5, tongue, s);
             } else {
                 const u = (frontSpan - fringeR) / Math.max(0.001, mouthStart - fringeR);
                 const s = u * u * (3 - 2 * u);
