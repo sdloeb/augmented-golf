@@ -4421,8 +4421,10 @@ if (teeBox && teeBox.visible) {
                 const isOffTeeBox = teeBox && !teeBox.visible;
                 const surfaceClass = isOffTeeBox ? ' fairway-rough-lie' : '';
 
-              if (isMobileClubHeight && clubTypeClass === 'iron' && isOffTeeBox) {
-                    dynamicBottom = Math.max(dynamicBottom, 18)-2;
+             if (isMobileClubHeight && clubTypeClass === 'iron' && isOffTeeBox) {
+                    dynamicBottom = Math.max(dynamicBottom, 18) - 2.5;
+                } else if (clubTypeClass === 'iron' && isOffTeeBox) {
+                    dynamicBottom -= 1.5;
                 }
 
                 if (clubTypeClass === 'iron' && isOffTeeBox) { dynamicBottom += 1.2; }
