@@ -3254,7 +3254,7 @@ function animate() {
         const inBunker = physics && physics.isBallInSand();
         const inRough = physics && physics.currentSurface === 'Rough';
         // Within 20 yards, this button becomes a Bump & Run toggle instead of Backspin
-        const isChipRange = input.getDistance ? input.getDistance() <= 20 : false;
+       const isChipRange = input.getDistance ? input.getDistance() <= 30 : false;
         if (!isChipRange && isBumpOn) {
             isBumpOn = false;
             window.isBumpOn = false;

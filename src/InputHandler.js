@@ -99,7 +99,7 @@ export class InputHandler {
     }
 
     getBumpMaxYards() {
-        return 25;
+        return 30;
     }
 
 
@@ -349,7 +349,7 @@ export class InputHandler {
                 const maxFeet = this.getPutterMaxFeet();
                 const feet = Math.round(pullRatio * maxFeet);
                 this.gaugeLabel.innerText = `${club.name}: ${feet} ft`;
-            } else if (window.isBumpOn && (this.getDistance ? this.getDistance() : 30) < 25) {
+           } else if (window.isBumpOn && (this.getDistance ? this.getDistance() : 30) < 30) {
                 const feet = Math.round(pullRatio * club.maxYards * 3);
                 this.gaugeLabel.innerText = `${club.name}: ${feet} ft`;
             } else {
