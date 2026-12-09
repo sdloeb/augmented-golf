@@ -3460,16 +3460,16 @@ function animate() {
 
         setTimeout(() => {
             window.showPenaltyNotice(`Water Hazard! 🌊 One stroke penalty. Dropping back where you last hit.`, () => { // Modify this line: swapped the blocking alert() for the non-blocking notice so the splash sound keeps playing
-                ball.position.x = window.shotStartX !== undefined ? window.shotStartX : 0;
-                ball.position.z = window.shotStartZ !== undefined ? window.shotStartZ : 10;
-                const ballRadius = 0.25 * ball.scale.x;
+               const dropScale = ballTargetScale || ball.scale.x;
+                const ballRadius = 0.25 * dropScale;
                 const terrainH = physics.getGroundHeight(ball.position.x, ball.position.z);
-                let waterRestY = terrainH + ballRadius;
+                let waterRestY = physics.ballRestY(terrainH, ballRadius);
 
-                if (physics.currentSurface === 'Sand Trap' || physics.isBallInSand()) {
-                    waterRestY = terrainH + 0.02 + ballRadius - 0.025;
-                } else if (physics.currentSurface === 'Rough') {
-
+                if (physics.currentSurface === 'Rough') {
+                    waterRestY += 0.05;
+                }
+                if (teeBox && window.shotStartZ !== undefined && window.shotStartZ > 5.0) {
+                    waterRestY = terrainH + ballRadius + 0.12;
                 }
                 ball.position.y = waterRestY;
                 ball.visible = true;
@@ -4421,9 +4421,11 @@ if (teeBox && teeBox.visible) {
                 const isOffTeeBox = teeBox && !teeBox.visible;
                 const surfaceClass = isOffTeeBox ? ' fairway-rough-lie' : '';
 
-                if (isMobileClubHeight && clubTypeClass === 'iron' && isOffTeeBox) {
-                    dynamicBottom = Math.max(dynamicBottom, 24) + 3.0;
+              if (isMobileClubHeight && clubTypeClass === 'iron' && isOffTeeBox) {
+                    dynamicBottom = Math.max(dynamicBottom, 20) + 0.4;
                 }
+
+                if (clubTypeClass === 'iron' && isOffTeeBox) { dynamicBottom += 1.2; }
 
                 if (input.state === 'IDLE') {
                     clubSwipeElement.className = `idle-stance ${clubTypeClass} ${clubNameClass}${aimClass}${tutorialHighlight}${surfaceClass}`;
