@@ -3861,8 +3861,10 @@ function animate() {
 
         } else if (!isOverheadActive) { }
     } else {
-        if (wasMoving) {
+     if (wasMoving) {
             wasMoving = false;
+            window.wasStruckFromTee = false;
+            if (teeBox) teeBox.visible = false;
             shotStoppedTime = performance.now();
             tracerPoints = []; // Add this line: Empties the line point rendering path history array
             if (ballTracer) ballTracer.geometry.setFromPoints([]); // Add this line: Erases the path geometry line visually from screen
@@ -5270,10 +5272,17 @@ function init() {
         if (input) { input.aimAngleOffset = 0; input.isAimMode = false; }
 
         // FIXED: Capture if the ball is struck off the tee box before hiding its template mesh structure
-        const isOffTee = teeBox && teeBox.visible;
+       const isOffTee = teeBox && teeBox.visible;
+        window.wasStruckFromTee = !!isOffTee;
 
-        if (teeBox) teeBox.visible = false;
         if (golfTee) golfTee.visible = false;
+        if (teeBox && isOffTee) {
+            setTimeout(() => {
+                if (teeBox && physics && physics.isMoving) {
+                    teeBox.visible = false;
+                }
+            }, 1800);
+        }
         tracerPoints = [];
 
 
