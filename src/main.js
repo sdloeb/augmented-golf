@@ -3459,8 +3459,10 @@ function animate() {
         document.getElementById('strokeText').innerText = strokeCount;
 
         setTimeout(() => {
-            window.showPenaltyNotice(`Water Hazard! 🌊 One stroke penalty. Dropping back where you last hit.`, () => { // Modify this line: swapped the blocking alert() for the non-blocking notice so the splash sound keeps playing
-               const dropScale = ballTargetScale || ball.scale.x;
+                window.showPenaltyNotice(`Water Hazard! 🌊 One stroke penalty. Dropping back where you last hit.`, () => { // Modify this line: swapped the blocking alert() for the non-blocking notice so the splash sound keeps playing
+                ball.position.x = window.shotStartX !== undefined ? window.shotStartX : 0;
+                ball.position.z = window.shotStartZ !== undefined ? window.shotStartZ : 10;
+                const dropScale = ballTargetScale || ball.scale.x;
                 const ballRadius = 0.25 * dropScale;
                 const terrainH = physics.getGroundHeight(ball.position.x, ball.position.z);
                 let waterRestY = physics.ballRestY(terrainH, ballRadius);
@@ -3492,8 +3494,10 @@ function animate() {
                 cameraTargetPos.set(ball.position.x + backX, ball.position.y + 1.8, ball.position.z + backZ); // Add this line
                 cameraLookAt.set(ball.position.x + (dirX / length) * 12.0, ball.position.y, ball.position.z + (dirZ / length) * 12.0); // Add this line
 
-                updateDistanceDisplay(); // Add this line
-            }); // Add this line: closes the showPenaltyNotice callback
+            updateDistanceDisplay(); // Add this line
+                camera.position.copy(cameraTargetPos);
+                currentLookAt.copy(cameraLookAt);
+            });  // Add this line: closes the showPenaltyNotice callback
         }, 1000); // Add this line
         return;
     }
