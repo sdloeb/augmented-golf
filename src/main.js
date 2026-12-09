@@ -4387,11 +4387,9 @@ if (teeBox && teeBox.visible) {
                 const ballBottomPercent = (tempProj.y * 0.5 + 0.5) * 100;
                 const ballOnScreen = tempProj.z > -1 && tempProj.z < 1 && Math.abs(tempProj.x) < 1.15;
                 let dynamicBottom = ballOnScreen ? (ballBottomPercent - 2.0) : 12;
-                dynamicBottom = THREE.MathUtils.clamp(dynamicBottom, 8, 36);
-
-
-
-
+                
+    const isMobileClubHeight = window.innerWidth <= 768 || window.innerWidth / window.innerHeight < 1;
+                dynamicBottom = THREE.MathUtils.clamp(dynamicBottom, isMobileClubHeight ? 18 : 8, 36);
 
                 // Position is now locked at the bottom center via style.css
 
@@ -4422,6 +4420,10 @@ if (teeBox && teeBox.visible) {
                 // Check if the ball is currently out in the fairway or rough (not on the tee box)
                 const isOffTeeBox = teeBox && !teeBox.visible;
                 const surfaceClass = isOffTeeBox ? ' fairway-rough-lie' : '';
+
+                if (isMobileClubHeight && clubTypeClass === 'iron' && isOffTeeBox) {
+                    dynamicBottom = Math.max(dynamicBottom, 24) + 3.0;
+                }
 
                 if (input.state === 'IDLE') {
                     clubSwipeElement.className = `idle-stance ${clubTypeClass} ${clubNameClass}${aimClass}${tutorialHighlight}${surfaceClass}`;
