@@ -485,35 +485,8 @@ export class PhysicsEngine {
     // ==========================================
     // GLOBAL LENGTHWISE FAIRWAY BOUNDARY CHECKER
     // ==========================================
-    isWithinFairwayLongitudinalBounds(z) {
-        const holeMask = this.holeConfig && this.holeConfig.fairwayMask;
-        if (!(holeMask && holeMask.islandGreenSink) && z > FAIRWAY_START_Z) return false; const holeNum = this.currentHoleNumber || 1;
-
-        if (holeNum === 1) {
-            return z <= -8;
-        }
-        if (holeNum === 2) {
-            // Hole 2: Downhill drop requires the fairway to start at -60.0
-            return z <= -60.0;
-        }
-        if (holeNum === 3) {
-            // Hole 3: Pebble Beach chasm gap exclusions
-            return (z <= -20.0 && z > -115.0) || (z <= -132.0 && z >= -180.0);
-        }
-        if (holeNum === 8) {
-            return (z <= -51.4 && z >= -89.5) ||
-                (z <= -94.5 && z >= -108.9) ||
-                (z <= -113.9 && z >= -128.3) ||
-                (z <= -133.3 && z >= -147.7);
-        }
-
-        if (holeNum === 9) {
-            // Hole 9: Valley drop-off is rough, fairway starts at approach (z = -45.0) down to green
-            return z <= -45.0 && z >= -78.0;
-        }
-
-        // Global Dynamic Fallback for Hole 4+ (Starts safely at the tee area)
-        return z <= 15.0;
+   isWithinFairwayLongitudinalBounds(z) {
+        return isWithinFairwayZ(this.holeConfig && this.holeConfig.fairwayMask, z);
     }
 
 

@@ -1724,15 +1724,6 @@ function resetEntireGame(advanceHole = false) {
 
     if (holeConfig && holeConfig.slopeProfile) {
         generatedSlopeProfile = holeConfig.slopeProfile;
-    } else if (currentHoleNumber === 3) {
-        generatedSlopeProfile = {
-            backLeft: { rx: -0.04, rz: 0.01 },
-            backRight: { rx: -0.03, rz: 0.01 },
-            midLeft: { rx: -0.05, rz: 0.00 },
-            midRight: { rx: -0.04, rz: 0.00 },
-            frontLeft: { rx: -0.03, rz: -0.02 },
-            frontRight: { rx: -0.02, rz: -0.02 }
-        };
     }
 
     // Pass the full contoured landscape configurations down to the physics machine instance
@@ -2504,16 +2495,9 @@ const deformCourseMesh = (targetMesh, useScale = false) => {
             obstacleAttempts = 275;
         }
 
-        if (currentHoleNumber === 2) obstacleAttempts = 320;
-        if (currentHoleNumber === 3) obstacleAttempts = 0;
-        if (currentHoleNumber === 1) obstacleAttempts = 90;
-
-        // Strictly target random doglegs (Holes 4 and up) to protect your manual configurations
-        if (currentHoleNumber >= 4 && currentHoleConfig && currentHoleConfig.waypoints && currentHoleConfig.waypoints.length > 2) { // Add this line
-            obstacleAttempts = Math.max(obstacleAttempts, 450);                                 // Add this line
-        }
-        if (currentHoleConfig && currentHoleConfig.customTrees) {
-            obstacleAttempts = currentHoleConfig.customTrees.length;
+       // Strictly target dogleg waypoints to protect authored layouts
+        if (currentHoleConfig && currentHoleConfig.waypoints && currentHoleConfig.waypoints.length > 2) {
+            obstacleAttempts = Math.max(obstacleAttempts, 450);
         }
 
         for (let i = 0; i < obstacleAttempts; i++) { // Modify this line: replaced 45 with dynamic attempts counter
