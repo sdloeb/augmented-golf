@@ -1694,8 +1694,8 @@ function resetEntireGame(advanceHole = false) {
         physics.updateGreenPosition(greenCenterX, greenCenterZ);
     }
 
-    // NEW: Prompt player for tutorial on Hole 1
-    if (currentHoleNumber === 1) {
+   // NEW: Prompt player for tutorial on first hole unless disabled in holeConfig
+    if (currentHoleNumber === 1 && !(holeConfig && holeConfig.skipTutorialPrompt)) {
         setTimeout(() => {
             showTutorialPrompt();
         }, 800);
