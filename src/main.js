@@ -4333,7 +4333,7 @@ if (teeBox && teeBox.visible) {
                         clubSwipeElement.style.setProperty('--putter-scale', putterScale);
                         clubSwipeElement.style.setProperty('transform', `rotate(0deg) scale(${putterScale})`, 'important');
                     } else {
-                        const mobileFairwayYOffset = (isMobileClubHeight && isOffTeeBox) ? -1 : 0;
+                        const mobileFairwayYOffset = (isMobileClubHeight && isOffTeeBox) ? 1 : 0;
                         clubSwipeElement.style.setProperty('bottom', `${dynamicBottom + mobileFairwayYOffset}%`, 'important');
                         if (isMobileClubHeight && clubTypeClass === 'iron') {
                             clubSwipeElement.style.setProperty('left', isOffTeeBox ? 'calc(50% - 29px)' : 'calc(50% - 45px)', 'important');
