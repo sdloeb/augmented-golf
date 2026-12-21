@@ -862,7 +862,7 @@ html {
 
     /* Targeted override to position the iron on the X-axis and keep height clear in fairway/rough on mobile */
     #clubSwipe.iron.idle-stance.fairway-rough-lie {
-        left: calc(50% - 39px) !important;
+        left: calc(50% - 32px) !important;
         bottom: auto !important;
         transform-origin: 20px 40px !important;
     }
