@@ -4303,7 +4303,7 @@ if (teeBox && teeBox.visible) {
                 const ballOnGreen = stanceDist < stanceActiveR;
                 // Delete the old static putterBaseBottom line from here
 
-                const putterCenteredLeft = 'calc(50% - 77.5px)';
+              const putterCenteredLeft = isMobileClubHeight ? 'calc(50% - 82px)' : 'calc(50% - 77.5px)';
                 const aimClass = input.isAimMode ? ' aim-mode' : '';
 
                 // Capture if the tutorial is currently highlighting the club before overwriting
@@ -4313,22 +4313,20 @@ if (teeBox && teeBox.visible) {
                 const isOffTeeBox = teeBox && !teeBox.visible;
                 const surfaceClass = isOffTeeBox ? ' fairway-rough-lie' : '';
 
-             if (isMobileClubHeight && clubTypeClass === 'iron' && isOffTeeBox) {
-                    dynamicBottom = Math.max(dynamicBottom, 18) - 2.5;
+                if (isMobileClubHeight && clubTypeClass === 'iron' && isOffTeeBox) {
+                    dynamicBottom = Math.max(dynamicBottom, 18) - 1.3;
                 } else if (clubTypeClass === 'iron' && isOffTeeBox) {
-                    dynamicBottom -= 1.5;
+                    dynamicBottom -= 0.3;
                 }
-
-                if (clubTypeClass === 'iron' && isOffTeeBox) { dynamicBottom += 1.2; }
 
                 if (input.state === 'IDLE') {
                     clubSwipeElement.className = `idle-stance ${clubTypeClass} ${clubNameClass}${aimClass}${tutorialHighlight}${surfaceClass}`;
 
-                    clubSwipeElement.style.setProperty('bottom', `${dynamicBottom}%`, 'important'); // Add this line: Locks ALL clubs to follow ball height
+                    clubSwipeElement.style.setProperty('bottom', `${dynamicBottom}%`, 'important');
 
                     if (activeClub.name === 'Putter') {
-                        // 2. Adjust up/down height offset here (- 6.0 pulls it down, - 2.0 pushes it up):
-                        const putterBottom = dynamicBottom - 1.00;
+                        const putterOffset = isMobileClubHeight ? -2.4 : -1.0;
+                        const putterBottom = dynamicBottom + putterOffset;
                         clubSwipeElement.style.setProperty('bottom', `${putterBottom}%`, 'important');
                         clubSwipeElement.style.setProperty('left', putterCenteredLeft, 'important');
                         const putterScale = getPuttingAddressPutterScale(ballOnGreen);
@@ -4336,7 +4334,11 @@ if (teeBox && teeBox.visible) {
                         clubSwipeElement.style.setProperty('transform', `rotate(0deg) scale(${putterScale})`, 'important');
                     } else {
                         clubSwipeElement.style.setProperty('bottom', `${dynamicBottom}%`, 'important');
-                        clubSwipeElement.style.left = '';
+                        if (isMobileClubHeight && clubTypeClass === 'iron') {
+                            clubSwipeElement.style.setProperty('left', isOffTeeBox ? 'calc(50% - 29px)' : 'calc(50% - 45px)', 'important');
+                        } else {
+                            clubSwipeElement.style.left = '';
+                        }
                         const isMobileClub = window.innerWidth <= 768 || window.innerWidth / window.innerHeight < 1;
                         const onTee = teeBox && teeBox.visible;
                         const inSand = physics && physics.isBallInSand();
@@ -4354,6 +4356,7 @@ if (teeBox && teeBox.visible) {
                             clubSwipeElement.style.transform = '';
                         }
                     }
+                
                 } else if (input.state === 'PULLBACK') {
                     clubSwipeElement.className = `pullback-stance ${clubTypeClass} ${clubNameClass}${aimClass}`;
 
