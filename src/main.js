@@ -4319,7 +4319,7 @@ if (teeBox && teeBox.visible) {
                     dynamicBottom -= 0.3;
                 }
 
-                if (input.state === 'IDLE') {
+ if (input.state === 'IDLE') {
                     clubSwipeElement.className = `idle-stance ${clubTypeClass} ${clubNameClass}${aimClass}${tutorialHighlight}${surfaceClass}`;
 
                     clubSwipeElement.style.setProperty('bottom', `${dynamicBottom}%`, 'important');
@@ -4333,7 +4333,8 @@ if (teeBox && teeBox.visible) {
                         clubSwipeElement.style.setProperty('--putter-scale', putterScale);
                         clubSwipeElement.style.setProperty('transform', `rotate(0deg) scale(${putterScale})`, 'important');
                     } else {
-                        clubSwipeElement.style.setProperty('bottom', `${dynamicBottom}%`, 'important');
+                        const mobileFairwayYOffset = (isMobileClubHeight && isOffTeeBox) ? 4 : 0;
+                        clubSwipeElement.style.setProperty('bottom', `${dynamicBottom + mobileFairwayYOffset}%`, 'important');
                         if (isMobileClubHeight && clubTypeClass === 'iron') {
                             clubSwipeElement.style.setProperty('left', isOffTeeBox ? 'calc(50% - 29px)' : 'calc(50% - 45px)', 'important');
                         } else {
