@@ -2239,7 +2239,7 @@ const deformCourseMesh = (targetMesh, useScale = false) => {
             const distToGreenCenter = Math.hypot(x - holePosition.x, z - holePosition.z);
             if (distToGreenCenter < 16.0) continue;
         }
-    }yyy
+    }
     // --- NEW: GENERATE INTERACTIVE FAIRYWAY & ROUGH OBSTACLES ---
     if (physics) physics.obstacles = [];
 
