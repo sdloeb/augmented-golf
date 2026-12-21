@@ -2230,65 +2230,16 @@ const deformCourseMesh = (targetMesh, useScale = false) => {
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xdddddd, roughness: 0.5 });
     const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b0000, roughness: 0.5 });
 
-    // Generate 35 pieces of random scenery scattered along the edges
-    for (let i = 0; i < 65; i++) { // Modify this line: increased count to account for skips
-        if (currentHoleNumber === 1 || currentHoleNumber === 2 || currentHoleNumber === 3 || (currentHoleConfig && currentHoleConfig.customTrees)) continue; // Skips random background trees/houses for Holes 1, 2 & 3
-
-        const x = isHouse ? ((Math.random() > 0.5 ? 1 : -1) * (102 + Math.random() * 13)) : ((Math.random() - 0.5) * 220);
-        const z = 15 - Math.random() * (25 + Math.abs(holePosition.z));
-
-        // FIXED: Replaced the hardcoded 18.0 with a dynamic check relative to fairway width and transition zones
-        if (physics && physics.getDistanceToSpline(x, z) < (physics.fairwayWidth + 4.5)) {
-            continue;
+   // Legacy random scenery loop disabled; customTrees and AdjacentHoles handle placement.
+    if (!currentHoleConfig) {
+        for (let i = 0; i < 65; i++) {
+            const x = (Math.random() - 0.5) * 220;
+            const z = 15 - Math.random() * (25 + Math.abs(holePosition.z));
+            if (physics && physics.getDistanceToSpline(x, z) < (physics.fairwayWidth + 4.5)) continue;
+            const distToGreenCenter = Math.hypot(x - holePosition.x, z - holePosition.z);
+            if (distToGreenCenter < 16.0) continue;
         }
-
-        // Prevent background scenery from spawning on or overlapping the putting green
-        const distToGreenCenter = Math.sqrt((x - holePosition.x) * (x - holePosition.x) + (z - holePosition.z) * (z - holePosition.z));
-        if (distToGreenCenter < 16.0) {
-            continue;
-        }
-
-        // Prevent background scenery from spawning inside water hazards (+1.5 unit buffer padding)
-        let insideWater = waterHazards.some(waterMesh => {
-            let dxW = x - waterMesh.position.x;
-            let dzW = z - waterMesh.position.z;
-            let waterRadius = waterMesh.userData ? (Math.max(waterMesh.userData.radiusX || 0, waterMesh.userData.radiusZ || 0) || waterMesh.userData.radius || 5) : 5; return Math.sqrt(dxW * dxW + dzW * dzW) < (waterRadius + 1.5);
-        });
-        if (insideWater) continue;
-
-        // Prevent background scenery from spawning inside sand traps (+1.5 unit buffer padding)
-        let insideSand = sandTraps.some(sandMesh => {
-            let dxS = x - sandMesh.position.x;
-            let dzS = z - sandMesh.position.z;
-            let sandRadius = sandMesh.userData && sandMesh.userData.radius ? sandMesh.userData.radius : 5;
-            return Math.sqrt(dxS * dxS + dzS * dzS) < (sandRadius + 1.5);
-        });
-        if (insideSand) continue;
-
-        const sceneryGroup = new THREE.Group(); // Keep this line
-        const courseHeight = physics.getGroundHeight(x, z); // Keep this line
-        sceneryGroup.position.set(x, courseHeight, z);
-
-        if (!isHouse) {
-            sceneryGroup.userData = { type: 'tree' };
-            // BUILD A PROCEDURAL TREE
-            const treeGroundY = physics.getGroundHeight(treeX, treeZ);
-            // Sink trunk cylinder 0.35 units deeper into terrain so downhill base never floats
-            trunkMesh.position.set(treeX, treeGroundY - 0.35 + (trunkHeight / 2), treeZ);
-            foliageGroup.position.set(treeX, treeGroundY - 0.35 + trunkHeight, treeZ);
-
-            // BUILD A PROCEDURAL BUSH
-            const bushGroundY = physics.getGroundHeight(bushX, bushZ);
-            // Sink bush center 0.25 units into grass to nest foliage spheres flush to slope
-            bushGroup.position.set(bushX, bushGroundY - 0.25, bushZ);
-
-            // BUILD A PROCEDURAL HOUSE / BUILDING
-            const houseGroundY = physics.getGroundHeight(houseX, houseZ);
-            // Embed foundation box 0.40 units deep so low-side foundation stays grounded
-            houseMesh.position.set(houseX, houseGroundY - 0.40 + (houseHeight / 2), houseZ);
-        }
-    }
-
+    }yyy
     // --- NEW: GENERATE INTERACTIVE FAIRYWAY & ROUGH OBSTACLES ---
     if (physics) physics.obstacles = [];
 
