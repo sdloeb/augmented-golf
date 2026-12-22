@@ -27,6 +27,7 @@ import {
     buildSnakeSand,
     buildLake,
     addBuiltHazards,
+    buildCliffWall,
     sandPhysics,
     waterPhysics,
     lakeRadiusAtAngle,
@@ -155,7 +156,7 @@ let waterShores = [];
 let sceneryObjects = [];
 let divotObjects = [];
 let wildlife;
-let currentHoleNumber = 1; //1st hole start
+let currentHoleNumber = 3; //1st hole start
 let currentHoleConfig = null;
 let currentPar = 4;
 let currentWindSpeed = 0;
@@ -1754,162 +1755,17 @@ function resetEntireGame(advanceHole = false) {
                 getGroundHeight: (hx, hzZ) => physics.getGroundHeight(hx, hzZ)
             }), sandTraps, waterHazards, waterShores);
 
-            if (hz.type === 'ocean') {
-
-
-
-
-                // MODIFIED: Fully synchronized path metrics and expanded boundaries to perfectly clear the putting green radius cleanly
-                const cliffCanvas = document.createElement('canvas');
-                cliffCanvas.width = 64; cliffCanvas.height = 128;
-                const cliffCtx = cliffCanvas.getContext('2d');
-                // Render organic vertical stacked strata layers
-                for (let y = 0; y < 128; y++) {
-                    let strata = Math.sin(y * 0.15) * 0.4 + Math.cos(y * 0.05) * 0.3 + Math.sin(y * 0.4) * 0.1;
-                    if (strata > 0.25) cliffCtx.fillStyle = '#caba94';       // Sandy Tan bands
-                    else if (strata > -0.1) cliffCtx.fillStyle = '#8a7b67'; // Earthy Clay layer
-                    else if (strata > -0.5) cliffCtx.fillStyle = '#595145'; // Darker Rock Strata
-                    else cliffCtx.fillStyle = '#423b32';                    // Deep Bedrock Charcoal
-                    cliffCtx.fillRect(0, y, 64, 1);
-                    if (Math.random() > 0.85) { cliffCtx.fillStyle = 'rgba(0,0,0,0.15)'; cliffCtx.fillRect(0, y, 64, 1); }
-                }
-                // Add random rock grit specks
-                for (let n = 0; n < 400; n++) {
-                    cliffCtx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)';
-                    cliffCtx.fillRect(Math.floor(Math.random() * 64), Math.floor(Math.random() * 128), 1, 1);
-                }
-                const cliffTexture = new THREE.CanvasTexture(cliffCanvas);
-                cliffTexture.wrapS = THREE.RepeatWrapping; cliffTexture.wrapT = THREE.RepeatWrapping;
-                cliffTexture.repeat.set(1, 1);
-                const wallMat = new THREE.MeshStandardMaterial({
-                    map: cliffTexture,
-                    bumpMap: cliffTexture,
-                    bumpScale: 0.14,
-                    roughness: 0.95,
-                    side: THREE.DoubleSide
-                });
-
-                // One continuous ribbon instead of stacked boxes so the ocean edge stays a smooth curve
-                const startZ = -78.0;
-                const endZ = -215.0;
-                const sampleStep = 0.35;
-                const wallH = 50.0;
-                const uvTile = 7.0;
-                const stations = [];
-
-                const sampleCliffStation = (currentZ) => {
-                    let pathCenter = 0;
-                    if (currentZ >= -125) {
-                        pathCenter = THREE.MathUtils.lerp(0, -14.0, (10 - currentZ) / 135);
-                    } else {
-                        pathCenter = THREE.MathUtils.lerp(-14.0, 14.0, Math.min(1.0, (-125 - currentZ) / 55));
-                    }
-
-                    const cliffEdgeLimit = pathCenter + window.getHole3CliffPadding(currentZ);
-                    const trueCrestHeight = physics.getCourseHeight(cliffEdgeLimit - 0.55, currentZ);
-
-                    let ruggedIntensity = 1.0;
-                    if (currentZ >= -125) {
-                        ruggedIntensity = 0.0;
-                    } else if (currentZ > -135) {
-                        ruggedIntensity = (-125 - currentZ) / 10.0;
-                    }
-
-                    const leftExtension = 2.4;
-                    const topExtension = 2.0;
-                    let baseWidth = currentZ >= -140.0 ? (1.1 + leftExtension) : (5.0 + topExtension);
-                    let shiftLeft = currentZ >= -140.0 ? leftExtension : topExtension;
-                    if (currentZ < -140.0 && currentZ > -152.0) {
-                        const tBlend = (-140.0 - currentZ) / 12.0;
-                        baseWidth = THREE.MathUtils.lerp(1.1 + leftExtension, 5.0 + topExtension, tBlend);
-                        shiftLeft = THREE.MathUtils.lerp(leftExtension, topExtension, tBlend);
-                    }
-
-                    const rockWidth = baseWidth + (Math.sin(currentZ * 1.5) * 0.3 * ruggedIntensity);
-                    const ruggedOffset = Math.cos(currentZ * 2.5) * 0.12 * ruggedIntensity;
-                    const innerX = cliffEdgeLimit + ruggedOffset - shiftLeft;
-                    const outerX = innerX + rockWidth;
-                    return { z: currentZ, innerX, outerX, topY: trueCrestHeight + 0.10 };
-                };
-
-                for (let currentZ = startZ; currentZ >= endZ; currentZ -= sampleStep) {
-                    stations.push(sampleCliffStation(currentZ));
-                }
-                if (Math.abs(stations[stations.length - 1].z - endZ) > 0.001) {
-                    stations.push(sampleCliffStation(endZ));
-                }
-
-                const pos = [];
-                const uvs = [];
-                const indices = [];
-                let distAlong = 0;
-                for (let i = 0; i < stations.length; i++) {
-                    const s = stations[i];
-                    if (i > 0) {
-                        const p = stations[i - 1];
-                        distAlong += Math.hypot(s.outerX - p.outerX, s.z - p.z);
-                    }
-                    const u = distAlong / uvTile;
-                    const bottomY = s.topY - wallH;
-                    pos.push(s.outerX, s.topY, s.z);
-                    pos.push(s.outerX, bottomY, s.z);
-                    pos.push(s.innerX, s.topY, s.z);
-                    pos.push(s.innerX, bottomY, s.z);
-                    pos.push(s.innerX, s.topY, s.z);
-                    pos.push(s.outerX, s.topY, s.z);
-                    uvs.push(u, 0, u, 3.5, u, 0, u, 3.5, u, 0, u, 1);
-                    if (i < stations.length - 1) {
-                        const a = i * 6;
-                        const b = (i + 1) * 6;
-                        indices.push(a, a + 1, b + 1, a, b + 1, b);
-                        indices.push(a + 2, b + 2, b + 3, a + 2, b + 3, a + 3);
-                        indices.push(a + 4, a + 5, b + 5, a + 4, b + 5, b + 4);
-                    }
-                }
-                const last = (stations.length - 1) * 6;
-                indices.push(0, 2, 3, 0, 3, 1);
-                indices.push(last, last + 1, last + 3, last, last + 3, last + 2);
-
-                const wallGeo = new THREE.BufferGeometry();
-                wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-                wallGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-                wallGeo.setIndex(indices);
-                wallGeo.computeVertexNormals();
-                const cliffWall = new THREE.Mesh(wallGeo, wallMat);
-                scene.add(cliffWall);
-                waterShores.push(cliffWall);
-
-                const rockMatA = new THREE.MeshStandardMaterial({ color: 0x6a6458, roughness: 0.97, flatShading: true });
-                const rockMatB = new THREE.MeshStandardMaterial({ color: 0x4a453c, roughness: 0.98, flatShading: true });
-                const rockGeos = [
-                    new THREE.DodecahedronGeometry(0.62, 0),
-                    new THREE.IcosahedronGeometry(0.52, 0),
-                    new THREE.DodecahedronGeometry(0.44, 0)
-                ];
-                const rockStep = 1.05;
-                for (let currentZ = startZ; currentZ >= endZ; currentZ -= rockStep) {
-                    const s = sampleCliffStation(currentZ);
-                    for (let r = 0; r < 5; r++) {
-                        const rock = new THREE.Mesh(rockGeos[r % 3], (r + Math.floor(Math.abs(currentZ))) % 2 ? rockMatB : rockMatA);
-                        const row = r < 3 ? 0 : 1;
-                        const col = r % 3;
-                        const out = 0.25 + col * 0.55 + row * 0.85;
-                        const down = row * 1.15 + col * 0.18;
-                        const along = (col - 1) * 0.32;
-                        rock.position.set(
-                            s.innerX + out + Math.sin(currentZ * 2.1 + r) * 0.16,
-                            s.topY - down + 0.22,
-                            s.z + along + Math.cos(currentZ * 1.6 + r) * 0.12
-                        );
-                        const sc = 0.72 + ((r * 17 + Math.abs(Math.sin(currentZ * 0.37) * 10)) % 7) * 0.08;
-                        rock.scale.set(sc * (0.9 + (r % 3) * 0.08), sc * (0.62 + (r % 2) * 0.18), sc * (0.95 + (col % 2) * 0.08));
-                        rock.rotation.set(currentZ * 0.41 + r * 0.7, currentZ * 0.22 + r, currentZ * 0.33 + r * 1.1);
-                        scene.add(rock);
-                        waterShores.push(rock);
-                    }
-                }
+if (hz.type === 'ocean') {
+                addBuiltHazards(
+                    scene,
+                    buildCliffWall({ ...hz, getCliffPadding: window.getHole3CliffPadding }, physics),
+                    sandTraps,
+                    waterHazards,
+                    waterShores
+                );
             }
         });
+        
 
         if (physics) {
             physics.sandTraps = sandTraps;
