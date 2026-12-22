@@ -4192,7 +4192,7 @@ if (teeBox && teeBox.visible) {
                         const mobileFairwayYOffset = (isMobileClubHeight && isOffTeeBox) ? 1 : 0;
                         clubSwipeElement.style.setProperty('bottom', `${dynamicBottom + mobileFairwayYOffset}%`, 'important');
                         if (isMobileClubHeight && clubTypeClass === 'iron') {
-                            clubSwipeElement.style.setProperty('left', isOffTeeBox ? 'calc(50% - 33px)' : 'calc(50% - 45px)', 'important');
+                            clubSwipeElement.style.setProperty('left', isOffTeeBox ? 'calc(50% - 50px)' : 'calc(50% - 45px)', 'important');
                         } else {
                             clubSwipeElement.style.left = '';
                         }
