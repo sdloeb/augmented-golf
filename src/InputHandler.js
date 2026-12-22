@@ -1,4 +1,5 @@
 import { COURSE_YARDS_PER_UNIT, unitsToPuttFeet, leftoverFeetToCup, putterGaugeMaxFeet, getGreenTouch } from './PuttingSystem.js';
+import { sandPhysics } from './HazardFactory.js';
 const CLUBS = [
     { name: 'Driver', maxYards: 310, isGreen: false, loft: 0.040 },
     { name: '3 Wood', maxYards: 270, isGreen: false, loft: 0.043 },
@@ -631,32 +632,12 @@ export class InputHandler {
                 let inSand = false;
 
 
-                if (this.sandTrapsRef) {
-
+           if (this.sandTrapsRef) {
                     for (let sand of this.sandTrapsRef) {
-                        if (sand.userData && sand.userData.isCollar) continue;
-                        if (sand.userData && sand.userData.isPolygon) {
-                            const points = sand.userData.points;
-                            let inside = false;
-                            for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-                                const xi = points[i].x, zi = points[i].z;
-                                const xj = points[j].x, zj = points[j].z;
-                                const intersect = ((zi > this.ballRef.position.z) !== (zj > this.ballRef.position.z))
-                                    && (this.ballRef.position.x < (xj - xi) * (this.ballRef.position.z - zi) / (zj - zi) + xi);
-                                if (intersect) inside = !inside;
-                            }
-                            if (inside) {
-                                inSand = true;
-                                break;
-                            }
-                        } else {
-                            const dx = this.ballRef.position.x - sand.position.x;
-                            const dz = this.ballRef.position.z - sand.position.z;
-                            const sandRadius = sand.userData && sand.userData.radius ? sand.userData.radius : 5;
-                            if (Math.sqrt(dx * dx + dz * dz) < sandRadius) {
-                                inSand = true;
-                                break;
-                            }
+                        const hit = sandPhysics(sand, this.ballRef.position.x, this.ballRef.position.z);
+                        if (hit && hit.inside) {
+                            inSand = true;
+                            break;
                         }
                     }
                 }
