@@ -1478,8 +1478,8 @@ function resetEntireGame(advanceHole = false) {
     let holeConfig = HOLES_CONFIG[currentHoleNumber] || null;
 
     // Championship Procedural Generator fallback: runs only if no manual config exists
-    if (!holeConfig) {
-        const UNIT_YARDS = 2.76923; // Fixed spatial engine multiplier matching game scaling
+  if (!holeConfig) {
+        const UNIT_YARDS = COURSE_YARDS_PER_UNIT;
         const parRoll = Math.random();
 
         if (parRoll < 0.20) {
