@@ -739,6 +739,13 @@ let holePosition = new THREE.Vector3(0, 0.25, -55); // Center of the green targe
 let isSinking = false;
 let flagHideTimeout = null;
 
+function clearFlagHideTimer() {
+    if (flagHideTimeout) {
+        clearTimeout(flagHideTimeout);
+        flagHideTimeout = null;
+    }
+}   
+
 const GREEN_RADIUS = 12.0;
 
 window.getHole3CliffPadding = function (z) {
