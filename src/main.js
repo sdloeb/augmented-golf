@@ -784,12 +784,21 @@ function getPuttingAddressBallScale() {
     return isMobile ? 0.150 : 0.134;
 }
 
-function getPuttingAddressPutterScale(ballOnGreen) {
+function getPuttingAddressPutterScale(ballOnGreen, dynamicBottom) {
     const { isMobile, camRatio } = getPuttingAddressCam();
-    const farScale = ballOnGreen
-        ? (isMobile ? 0.52 : 0.67)
-        : (isMobile ? 0.67 : 0.67);
-    return farScale * (1.60 / Math.max(1, camRatio));
+    const ballScale = getPuttingAddressBallScale();
+    const baseBallScale = 0.134;
+    const ballRatio = ballScale / baseBallScale;
+
+    // Normalize against a ~24% address baseline so taller/shorter slopes stay proportional
+    const bottomRef = isMobile ? 21.5 : 22.5;
+    const bottomRatio = (typeof dynamicBottom === 'number')
+        ? THREE.MathUtils.clamp(dynamicBottom / bottomRef, 0.85, 1.25)
+        : 1.0;
+
+    const lieBoost = ballOnGreen ? 1.0 : 1.14;
+    const scale = 0.67 * ballRatio * bottomRatio * lieBoost * (1.60 / Math.max(1, camRatio));
+    return THREE.MathUtils.clamp(scale, 0.48, 0.90);
 }
 
 
@@ -4191,7 +4200,7 @@ if (teeBox && teeBox.visible) {
                         const putterBottom = dynamicBottom + putterOffset;
                         clubSwipeElement.style.setProperty('bottom', `${putterBottom}%`, 'important');
                         clubSwipeElement.style.setProperty('left', putterCenteredLeft, 'important');
-                        const putterScale = getPuttingAddressPutterScale(ballOnGreen);
+                       const putterScale = getPuttingAddressPutterScale(ballOnGreen, dynamicBottom);
                         clubSwipeElement.style.setProperty('--putter-scale', putterScale);
                         clubSwipeElement.style.setProperty('transform', `rotate(0deg) scale(${putterScale})`, 'important');
                     } else {
