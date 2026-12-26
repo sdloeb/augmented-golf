@@ -99,7 +99,14 @@ export class InputHandler {
         return club;
     }
 
-    getBumpMaxYards() {
+   getBumpMaxYards(clubIndex) {
+        const idx = (clubIndex !== undefined && clubIndex !== null)
+            ? clubIndex
+            : (this.chosenClubIndex !== null && this.chosenClubIndex !== undefined
+                ? this.chosenClubIndex
+                : this.getDefaultClubIndex());
+        if (idx === 6) return 35;
+        if (idx === 7) return 30;
         return 30;
     }
 
@@ -350,11 +357,15 @@ export class InputHandler {
                 const maxFeet = this.getPutterMaxFeet();
                 const feet = Math.round(pullRatio * maxFeet);
                 this.gaugeLabel.innerText = `${club.name}: ${feet} ft`;
-           } else if (window.isBumpOn && (this.getDistance ? this.getDistance() : 30) < 30) {
-                const feet = Math.round(pullRatio * club.maxYards * 3);
-                this.gaugeLabel.innerText = `${club.name}: ${feet} ft`;
+           } else if (window.isBumpOn) {
+                const bumpYards = Math.round(pullRatio * this.getBumpMaxYards());
+                const pinYards = this.getDistance ? this.getDistance() : bumpYards;
+                if (pinYards <= 33) {
+                    this.gaugeLabel.innerText = `Bump (${club.name}): ${Math.round(bumpYards * 3)} ft`;
+                } else {
+                    this.gaugeLabel.innerText = `Bump (${club.name}): ${bumpYards} / ${Math.round(pinYards)} yds`;
+                }
             } else {
-                const yards = Math.round(pullRatio * club.maxYards);
                 this.gaugeLabel.innerText = `${club.name}: ${yards} yds`;
             }
 

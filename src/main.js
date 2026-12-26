@@ -1081,10 +1081,10 @@ function updateDistanceDisplay() {
             const maxFt = input.getPutterMaxFeet();
             yardsSpan.innerText = `(${maxFt} ft)`;
         } else {
-            if (isBumpOn) {
-                const maxYds = input.getBumpMaxYards();
+if (isBumpOn) {
+                const maxYds = input.getBumpMaxYards(currentIdx);
                 const distYds = input.getDistance ? input.getDistance() : maxYds;
-                yardsSpan.innerText = distYds < 25 ? `(${Math.round(maxYds * 3)} ft)` : `(${Math.round(maxYds)} yds)`;
+                yardsSpan.innerText = distYds <= 33 ? `Bump (${Math.round(maxYds * 3)} ft)` : `Bump (${Math.round(maxYds)} yds)`;
             } else {
                 yardsSpan.innerText = `(${Math.round(clubList[currentIdx].maxYards)} yds)`;
             }
