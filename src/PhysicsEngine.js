@@ -523,9 +523,11 @@ export class PhysicsEngine {
 
         // FIXED: Synchronize physical boundaries with the new visual wide circular throat
         const isPastFairway = (distToGreenCenter < activeRadius) || (approachDot + (distToGreenCenter - activeRadius) * 0.5 > 0);
-        const holeMask = this.holeConfig && this.holeConfig.fairwayMask;
+       const holeMask = this.holeConfig && this.holeConfig.fairwayMask;
         let activeFW = fairwayWidthAt(holeMask, this.ball.position.z, this.fairwayWidth);
-        const isOnGreenSidesOrBack = false;
+        const isOnGreenSidesOrBack = !onGreen
+            && distToGreenCenter > (activeRadius + FRINGE_WIDTH_UNITS)
+            && approachDot > -activeRadius * 0.35;
         // Mirror the visual apron taper logic to align physical turf borders with mesh alterations
         if (!(this.greenCenterZ < -165 && this.greenCenterZ > -185)) {
             const apronStart = -activeRadius - 12.0;
