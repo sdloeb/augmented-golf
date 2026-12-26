@@ -156,7 +156,7 @@ let waterShores = [];
 let sceneryObjects = [];
 let divotObjects = [];
 let wildlife;
-let currentHoleNumber = 1; //1st hole start
+let currentHoleNumber = 15; //1st hole start
 let currentHoleConfig = null;
 let currentPar = 4;
 let currentWindSpeed = 0;
@@ -5784,6 +5784,13 @@ function updateGreenGrid() {
     gridTexture.needsUpdate = true;
 }
 
+function getHoleConfigYards(holeConfig) {
+    if (!holeConfig || !holeConfig.waypoints || holeConfig.waypoints.length < 2) return 0;
+    const pts = holeConfig.waypoints.map(wp => new THREE.Vector3(wp.x, wp.y || 0, wp.z));
+    const curve = new THREE.CatmullRomCurve3(pts);
+    return Math.round(curve.getLength() * COURSE_YARDS_PER_UNIT);
+}
+
 
 function showScorecard() {
     const overlay = document.getElementById('scorecardOverlay');
@@ -5830,7 +5837,7 @@ function showScorecard() {
                     const wp = HOLES_CONFIG[i].waypoints;
                     const dx = wp[wp.length - 1].x - wp[0].x;
                     const dz = wp[wp.length - 1].z - wp[0].z;
-                    yards = Math.round(Math.sqrt(dx * dx + dz * dz) * 2.76923);
+                   yards = getHoleConfigYards(HOLES_CONFIG[i]);
                 }
             }
 
@@ -5873,7 +5880,7 @@ function showScorecard() {
                     const wp = HOLES_CONFIG[i].waypoints;
                     const dx = wp[wp.length - 1].x - wp[0].x;
                     const dz = wp[wp.length - 1].z - wp[0].z;
-                    yards = Math.round(Math.sqrt(dx * dx + dz * dz) * 2.76923);
+                    yards = getHoleConfigYards(HOLES_CONFIG[i]);
                 }
             }
 

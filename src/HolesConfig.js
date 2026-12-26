@@ -1317,8 +1317,205 @@ export const HOLES_CONFIG = {
             ]
         },
         water: { keepPutterCameraOnIsland: true }
+    },
+
+    12: {
+        par: 3,
+        fairwayWidth: 11.0,
+        greenRadius: 10.5,
+        greenShape: 'oval',
+        horizonTheme: 'estate',
+        theme: 'standard',
+        waypoints: [
+            new THREE.Vector3(0, 0, 10),
+            new THREE.Vector3(0, 0, -56)
+        ],
+        hazards: [
+            { type: 'sand', x: -11.5, z: -56, radius: 4.5, depth: 0.9 },
+            { type: 'sand', x: 11.5, z: -52, radius: 4.0, depth: 0.8 }
+        ],
+        customOOB: {
+            type: 'rectangle',
+            minX: -50,
+            maxX: 50,
+            minZ: -105,
+            maxZ: 30,
+            stakesPerSide: 6,
+            stakesPerRow: 3
+        },
+        terrain: { style: 'flat' }
+    },
+    13: {
+        par: 4,
+        fairwayWidth: 10.0,
+        greenRadius: 10.5,
+        greenShape: 'kidney',
+        horizonTheme: 'mountains',
+        theme: 'standard',
+        waypoints: [
+            new THREE.Vector3(0, 0, 10),
+            new THREE.Vector3(-6, 0, -78),
+            new THREE.Vector3(4, 0, -142)
+        ],
+        hazards: [
+            { type: 'sand', x: -16, z: -84, radius: 5.5, depth: 1.0 },
+            { type: 'sand', x: 13, z: -138, radius: 4.5, depth: 1.0 }
+        ],
+        customOOB: {
+            type: 'rectangle',
+            minX: -55,
+            maxX: 55,
+            minZ: -185,
+            maxZ: 35,
+            stakesPerSide: 8,
+            stakesPerRow: 4
+        },
+        terrain: { style: 'rolling' }
+    },
+    14: {
+        par: 5,
+        fairwayWidth: 12.0,
+        greenRadius: 11.0,
+        greenShape: 'wavy',
+        horizonTheme: 'forest',
+        theme: 'forest',
+        waypoints: [
+            new THREE.Vector3(0, 0, 10),
+            new THREE.Vector3(4, 0, -76),
+            new THREE.Vector3(-12, 0, -134),
+            new THREE.Vector3(-4, 0, -184)
+        ],
+        hazards: [
+            { type: 'lake', x: 8, z: -106, radiusX: 12, radiusZ: 8 },
+            { type: 'sand', x: -15, z: -180, radius: 5.0, depth: 1.1 }
+        ],
+        customOOB: {
+            type: 'rectangle',
+            minX: -60,
+            maxX: 60,
+            minZ: -225,
+            maxZ: 35,
+            stakesPerSide: 10,
+            stakesPerRow: 4
+        },
+        terrain: { style: 'rolling' }
+    },
+    15: {
+        par: 4,
+        fairwayWidth: 9.8,
+        greenRadius: 10.0,
+        greenShape: 'circle',
+        horizonTheme: 'mountains',
+        theme: 'standard',
+        waypoints: [
+            new THREE.Vector3(0, 0, 10),
+            new THREE.Vector3(0, 0, -74),
+            new THREE.Vector3(24, 0, -124)
+        ],
+        hazards: [
+            { type: 'sand', x: 14, z: -80, radius: 5.0, depth: 1.0 },
+            { type: 'sand', x: 35, z: -124, radius: 4.5, depth: 1.0 }
+        ],
+        customOOB: {
+            type: 'rectangle',
+            minX: -55,
+            maxX: 75,
+            minZ: -175,
+            maxZ: 35,
+            stakesPerSide: 8,
+            stakesPerRow: 4
+        },
+        terrain: { style: 'flat' }
+    },
+    16: {
+        par: 3,
+        fairwayWidth: 10.5,
+        greenRadius: 11.5,
+        greenShape: 'wavy',
+        horizonTheme: 'estate',
+        theme: 'open',
+        waypoints: [
+            new THREE.Vector3(0, 0, 10),
+            new THREE.Vector3(0, 0, -64)
+        ],
+        hazards: [
+            { type: 'lake', x: 0, z: -42, radiusX: 16, radiusZ: 7 },
+            { type: 'sand', x: -14, z: -66, radius: 4.0, depth: 0.9 }
+        ],
+        customOOB: {
+            type: 'rectangle',
+            minX: -55,
+            maxX: 55,
+            minZ: -115,
+            maxZ: 30,
+            stakesPerSide: 7,
+            stakesPerRow: 3
+        },
+        terrain: { style: 'flat' }
+    },
+    17: {
+        par: 4,
+        fairwayWidth: 10.5,
+        greenRadius: 10.5,
+        greenShape: 'oval',
+        horizonTheme: 'forest',
+        theme: 'forest',
+        waypoints: [
+            new THREE.Vector3(0, 0, 10),
+            new THREE.Vector3(-4, 0, -82),
+            new THREE.Vector3(0, 0, -148)
+        ],
+        hazards: [
+            { type: 'sand', x: -13, z: -90, radius: 4.8, depth: 1.0 },
+            { type: 'sand', x: 13, z: -144, radius: 4.8, depth: 1.0 }
+        ],
+        customOOB: {
+            type: 'rectangle',
+            minX: -55,
+            maxX: 55,
+            minZ: -195,
+            maxZ: 35,
+            stakesPerSide: 9,
+            stakesPerRow: 4
+        },
+        terrain: { style: 'oakmont' }
+    },
+    18: {
+        par: 5,
+        fairwayWidth: 11.5,
+        greenRadius: 11.5,
+        greenShape: 'kidney',
+        horizonTheme: 'estate',
+        theme: 'standard',
+        waypoints: [
+            new THREE.Vector3(0, 0, 10),
+            new THREE.Vector3(3, 0, -76),
+            new THREE.Vector3(-8, 0, -138),
+            new THREE.Vector3(0, 0, -190)
+        ],
+        hazards: [
+            { type: 'lake', x: 6, z: -158, radiusX: 15, radiusZ: 8 },
+            { type: 'sand', x: -15, z: -188, radius: 5.2, depth: 1.2 },
+            { type: 'sand', x: 15, z: -192, radius: 5.0, depth: 1.2 }
+        ],
+        customOOB: {
+            type: 'rectangle',
+            minX: -60,
+            maxX: 60,
+            minZ: -235,
+            maxZ: 35,
+            stakesPerSide: 11,
+            stakesPerRow: 4
+        },
+        terrain: { style: 'rolling' }
     }
+
+
+
+
 };
+
+
     
 
 
