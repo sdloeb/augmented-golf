@@ -4,7 +4,9 @@ import {
     fairwayWidthAt,
     skipApronTaper,
     buryFairwayInSand,
-    islandGreenSink
+    islandGreenSink,
+    getWaterCliff,
+    getCliffEdgeX
 } from './HoleLayout.js';
 import { FRINGE_WIDTH_UNITS, fringeOuterRadius } from './PuttingSystem.js';
 import { pointInPolygon, minEdgeDistSq } from './HazardFactory.js';
@@ -12,9 +14,10 @@ import { pointInPolygon, minEdgeDistSq } from './HazardFactory.js';
 // Ground surfaces are separate functions. deformCourse calls them in the
 // same order the old loop used, with the same heights.
 
-function waterAtPoint(worldX, worldZ, waterHazards) {
+function waterAtPoint(worldX, worldZ, waterHazards, currentHoleConfig) {
     let insideWaterZone = false;
     let shortestDistToWaterEdge = Infinity;
+    const cliff = getWaterCliff(currentHoleConfig);
     waterHazards.forEach(water => {
         if (!water.userData.isRectangular) {
             const maxR = Math.max(water.userData.radiusX || 0, water.userData.radiusZ || 0) || water.userData.radius || 5;
@@ -22,22 +25,15 @@ function waterAtPoint(worldX, worldZ, waterHazards) {
             if (Math.abs(worldX - water.position.x) > rLimit || Math.abs(worldZ - water.position.z) > rLimit) return;
         }
         if (water.userData && water.userData.isRectangular) {
+            const oceanMinX = water.position.x - water.userData.w / 2;
+            const oceanMaxX = water.position.x + water.userData.w / 2;
             const oceanMinZ = water.position.z - water.userData.l / 2;
             const oceanMaxZ = water.position.z + water.userData.l / 2;
             if (worldZ >= oceanMinZ && worldZ <= oceanMaxZ) {
-                let pathCenter = 0;
-                if (worldZ >= -125) {
-                    let t = (10 - worldZ) / 135;
-                    pathCenter = THREE.MathUtils.lerp(0, -14.0, t);
-                } else {
-                    let t = (-125 - worldZ) / 55;
-                    t = Math.min(1.0, t);
-                    pathCenter = THREE.MathUtils.lerp(-14.0, 14.0, t);
-                }
-                const cliffEdgeLimit = pathCenter + window.getHole3CliffPadding(worldZ);
+                const cliffEdgeLimit = cliff ? getCliffEdgeX(worldZ, cliff) : oceanMinX;
                 const distCliff = Math.abs(worldX - cliffEdgeLimit);
                 if (distCliff < shortestDistToWaterEdge) shortestDistToWaterEdge = distCliff;
-                if (worldX > cliffEdgeLimit && worldX <= water.position.x + water.userData.w / 2) {
+                if (worldX > cliffEdgeLimit && worldX <= oceanMaxX) {
                     insideWaterZone = true;
                 }
             }
@@ -426,7 +422,7 @@ export function deformCourse(targetMesh, ctx, useScale = false) {
             ? sampleHeightField(courseHeightField, worldX, worldZ)
             : physics.getGroundHeight(worldX, worldZ);
 
-        const waterSample = waterAtPoint(worldX, worldZ, waterHazards);
+        const waterSample = waterAtPoint(worldX, worldZ, waterHazards, currentHoleConfig);
         let insideWaterZone = waterSample.insideWaterZone;
         let closeToWater = waterSample.closeToWater;
         let shortestDistToWaterEdge = waterSample.shortestDistToWaterEdge;

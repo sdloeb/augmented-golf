@@ -110,9 +110,6 @@ export function generateAdjacentHoles(scene, sceneryObjects, physics, currentHol
                         z < (hz.z + (hz.length || 150) / 2 + padding)) {
                         return true;
                     }
-                    if (x > 18.0 - padding && z <= -50.0) {
-                        return true;
-                    }
                 } else if (hz.type === 'lake') {
                     const rx = (hz.radiusX || hz.radius || 15) + padding;
                     const rz = (hz.radiusZ || hz.radius || 15) + padding;

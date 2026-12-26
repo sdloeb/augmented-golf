@@ -362,9 +362,10 @@ export class PhysicsEngine {
         if (this.waterHazards && this.waterHazards.length > 0) {
             this.waterHazards.forEach(water => {
                 // MODIFIED: Constrained the rectangular ocean check to only apply to coordinates past our curved cliff face line
-                if (water.userData && water.userData.isRectangular) {
+           if (water.userData && water.userData.isRectangular) {
                     const cliff = getWaterCliff(this.holeConfig);
-                    const cliffEdgeLimit = cliff ? getCliffEdgeX(z, cliff) : (getCliffPathCenter(z, null) + 15.5);
+                    const oceanMinX = water.position.x - water.userData.w / 2;
+                    const cliffEdgeLimit = cliff ? getCliffEdgeX(z, cliff) : oceanMinX;
 
                     if (x > cliffEdgeLimit && x <= water.position.x + water.userData.w / 2 &&
                         z >= water.position.z - water.userData.l / 2 && z <= water.position.z + water.userData.l / 2) {
@@ -958,10 +959,11 @@ export class PhysicsEngine {
 
             for (let water of this.waterHazards) {
                 // MODIFIED: Check if this is the rectangular ocean box to register a cliffside splash penalty
-                if (water.userData && water.userData.isRectangular) {
+               if (water.userData && water.userData.isRectangular) {
                     const cliff = getWaterCliff(this.holeConfig);
                     const bz = this.ball.position.z;
-                    const cliffEdgeLimit = cliff ? getCliffEdgeX(bz, cliff) : (getCliffPathCenter(bz, null) + 15.5);
+                    const oceanMinX = water.position.x - water.userData.w / 2;
+                    const cliffEdgeLimit = cliff ? getCliffEdgeX(bz, cliff) : oceanMinX;
 
                     if (this.ball.position.x >= cliffEdgeLimit && this.ball.position.x <= water.position.x + water.userData.w / 2 &&
                         this.ball.position.z >= water.position.z - water.userData.l / 2 && this.ball.position.z <= water.position.z + water.userData.l / 2) {
