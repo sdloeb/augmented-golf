@@ -3567,7 +3567,7 @@ function animate() {
         const currentActiveClub = input ? input.getClubInfo() : null;
         const isPuttingStroke = currentActiveClub && currentActiveClub.name === 'Putter';
         const activeLaunchScale = window.shotStartScale !== undefined ? window.shotStartScale : 0.70;
-        if (isPuttingStroke || activeLaunchScale === 0.30) {
+       if (isPuttingStroke) {
             ballTargetScale = getPuttingAddressBallScale();
         } else if (!isLongShot) {
             // FIXED: For short shots where the camera is stationary, lock code scale to launch size
