@@ -37,6 +37,7 @@ import {
     attachSandClip
 } from './HazardFactory.js';
 import {
+    COURSE_YARDS_PER_UNIT,
     FRINGE_WIDTH_UNITS,
     PUTT_FEET_PER_UNIT,
     FLAG_HIDE_FEET,
