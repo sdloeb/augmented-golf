@@ -3521,8 +3521,7 @@ function animate() {
             if (teeBox && teeBox.visible) {
                 window.shotStartScale = isCurrentMobile ? 0.55 : 0.55;
             } else if (launchedFromGreenSurface) {
-                // MODIFIED: Changed from 0.30 to 0.22 to match your smaller ball profile at launch
-                window.shotStartScale = getPuttingAddressBallScale(); window.shotStartScale = 0.22;
+                window.shotStartScale = getPuttingAddressBallScale();
             } else {
                 // FIXED: Factor in the exact proximity factor active at address so the ball launches at its true rendered size
                 const addressCamDist = camera.position.distanceTo(ball.position);
