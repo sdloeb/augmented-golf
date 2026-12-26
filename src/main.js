@@ -785,6 +785,21 @@ function getPuttingAddressBallScale() {
     return isMobile ? 0.150 : 0.134;
 }
 
+function getFieldBallScale(camDist, isSand = false) {
+    // Match apparent screen size across mobile (FOV 72) and desktop (FOV 65) at equal distance
+    const fovDeg = camera ? camera.fov : 65;
+    const aspect = window.innerWidth / window.innerHeight;
+    const fovRef = aspect < 1 ? 72 : 65;
+    const fovRatio = Math.tan(THREE.MathUtils.degToRad(fovDeg * 0.5))
+        / Math.tan(THREE.MathUtils.degToRad(fovRef * 0.5));
+
+    // Smooth distance curve: ~0.16 up close (2.5u) -> ~0.35 at full stance (4.8u+)
+    const t = THREE.MathUtils.smoothstep(camDist, 2.2, 5.2);
+    let scale = THREE.MathUtils.lerp(0.16, 0.35, t) * fovRatio;
+    if (isSand) scale *= 0.92;
+    return THREE.MathUtils.clamp(scale, 0.14, 0.42);
+}
+
 function getPuttingAddressPutterScale(ballOnGreen, dynamicBottom) {
     const { isMobile, camRatio } = getPuttingAddressCam();
     const ballScale = getPuttingAddressBallScale();
@@ -3649,19 +3664,13 @@ function animate() {
         const holeHudYards = getChipAdjustedYards(Math.sqrt(dxHole * dxHole + dzHole * dzHole));
         const closeToClub = !onGreen && holeHudYards <= 25;
 
-        if (teeBox && teeBox.visible) {
-            // NEW: Separate mobile and desktop sizing for the Tee
-            ballTargetScale = isMobile ? 0.35 : 0.35; // Change first number for mobile, second for desktop
-        } else if (onGreen) {
-            if (currentClub && currentClub.name === 'Putter') {
-                ballTargetScale = getPuttingAddressBallScale();
-            } else {
-                ballTargetScale = isMobile ? 0.16 : 0.14;
-            }
-        } else if (isChippingClose && !isSand) {
-            ballTargetScale = isMobile ? 0.18 : 0.16;
+        if (onGreen) {
+            ballTargetScale = (currentClub && currentClub.name === 'Putter')
+                ? getPuttingAddressBallScale()
+                : (isMobile ? 0.16 : 0.14);
         } else {
-            ballTargetScale = isMobile ? 0.35 : 0.35; // Fairway, rough, and sand size
+            const addrDist = cameraTargetPos.distanceTo(ball.position);
+            ballTargetScale = getFieldBallScale(addrDist, isSand);
         }
 
         const camDist = onGreen ? 2.5 : (isSand ? 3.2 : (closeToClub ? 1.6 : (isChippingClose ? 2.6 : 4.8))); const camHeight = onGreen ? 1.0 : (isSand ? 1.8 : (isChippingClose ? 1.05 : 1.8));
@@ -4097,16 +4106,9 @@ function animate() {
     // UNIFIED CHIPPING PROXIMITY FACTOR: Removed the binary '!physics.isMoving' gate restriction entirely. 
     // This stops chips and pitches from instantly expanding on frame one of a launch, allowing the 3D camera 
     // to smoothly scale the size vector down as the ball leaves your close address perspective view.
-    const cameraDistanceToBall = !physics.isMoving ? cameraTargetPos.distanceTo(ball.position) : camera.position.distanceTo(ball.position);
-    if (cameraDistanceToBall < 9.5 && !isCamOnGreen) {
-        const dxH = holePosition.x - ball.position.x;
-        const dzH = holePosition.z - ball.position.z;
-        const yardsToPin = Math.sqrt(dxH * dxH + dzH * dzH) * 2.76923;
-        const isBallInBunker = physics && physics.isBallInSand();
-
-        const chipScaleFloor = isBallInBunker ? 0.15 : (yardsToPin < 25.0 ? 0.55 : 0.55);
-        const proximityFactor = THREE.MathUtils.clamp(cameraDistanceToBall / 9.5, chipScaleFloor, 1.0);
-        finalBallTargetScale *= proximityFactor;
+   if (!isCamOnGreen && !physics.isMoving && !isSinking) {
+        const addrDist = cameraTargetPos.distanceTo(ball.position);
+        finalBallTargetScale = getFieldBallScale(addrDist, physics && physics.isBallInSand());
     }
 
     // Apply continuous interpolation glide to eliminate calculation artifacts completely
