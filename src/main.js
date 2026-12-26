@@ -5833,11 +5833,9 @@ function showScorecard() {
                 if (score <= par) scoreClass = ' class="scorecard-highlight"';
             } else if (HOLES_CONFIG[i]) {
                 par = HOLES_CONFIG[i].par || '---';
-                if (HOLES_CONFIG[i].waypoints) {
+               if (HOLES_CONFIG[i].waypoints) {
                     const wp = HOLES_CONFIG[i].waypoints;
-                    const dx = wp[wp.length - 1].x - wp[0].x;
-                    const dz = wp[wp.length - 1].z - wp[0].z;
-                   yards = getHoleConfigYards(HOLES_CONFIG[i]);
+                    yards = getHoleConfigYards(HOLES_CONFIG[i]);
                 }
             }
 
@@ -5876,10 +5874,8 @@ function showScorecard() {
                 if (score <= par) scoreClass = ' class="scorecard-highlight"';
             } else if (HOLES_CONFIG[i]) {
                 par = HOLES_CONFIG[i].par || '---';
-                if (HOLES_CONFIG[i].waypoints) {
+             if (HOLES_CONFIG[i].waypoints) {
                     const wp = HOLES_CONFIG[i].waypoints;
-                    const dx = wp[wp.length - 1].x - wp[0].x;
-                    const dz = wp[wp.length - 1].z - wp[0].z;
                     yards = getHoleConfigYards(HOLES_CONFIG[i]);
                 }
             }
