@@ -360,9 +360,9 @@ export class InputHandler {
            } else if (window.isBumpOn) {
                 const bumpYards = Math.round(pullRatio * this.getBumpMaxYards());
                 const pinYards = this.getDistance ? this.getDistance() : bumpYards;
-                if (pinYards <= 33) {
+               if (pinYards <= 30) {
                     this.gaugeLabel.innerText = `Bump (${club.name}): ${Math.round(bumpYards * 3)} ft`;
-               } else {
+                } else {
                     this.gaugeLabel.innerText = `Bump (${club.name}): ${bumpYards} / ${Math.round(pinYards)} yds`;
                 }
             } else {
@@ -476,7 +476,7 @@ export class InputHandler {
             if (club.isGreen) {
                 const maxFeet = this.getPutterMaxFeet();
                 const feet = Math.round(pullRatio * maxFeet); this.gaugeLabel.innerText = `${club.name}: ${feet} ft`;
-            } else if (window.isBumpOn && (this.getDistance ? this.getDistance() : 30) < 30) {
+           } else if (window.isBumpOn && (this.getDistance ? this.getDistance() : 30) <= 30) {
                 const feet = Math.round(pullRatio * club.maxYards * 3);
                 this.gaugeLabel.innerText = `${club.name}: ${feet} ft`;
             } else {
