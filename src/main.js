@@ -4953,8 +4953,12 @@ function animate() {
                         clubSwipeElement.style.setProperty('transform', `rotate(0deg) scale(${putterScale})`, 'important');
                     } else {
                         clubSwipeElement.style.setProperty('bottom', `${dynamicBottom}%`, 'important');
-                        clubSwipeElement.style.left = '';
-                        const isMobileClub = window.innerWidth <= 768 || window.innerWidth / window.innerHeight < 1;
+                      const isMobileClub = window.innerWidth <= 768 || window.innerWidth / window.innerHeight < 1;
+                        if (isMobileClub && clubTypeClass === 'iron') {
+                            clubSwipeElement.style.setProperty('left', isOffTeeBox ? 'calc(50% - 34px)' : 'calc(50% - 30px)', 'important');
+                        } else {
+                            clubSwipeElement.style.left = '';
+                        }
                         const onTee = teeBox && teeBox.visible;
                         const inSand = physics && physics.isBallInSand();
                         const camToBall = camera.position.distanceTo(ball.position);
