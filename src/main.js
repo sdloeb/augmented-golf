@@ -4953,9 +4953,9 @@ function animate() {
                         clubSwipeElement.style.setProperty('transform', `rotate(0deg) scale(${putterScale})`, 'important');
                     } else {
                         clubSwipeElement.style.setProperty('bottom', `${dynamicBottom}%`, 'important');
-                      const isMobileClub = window.innerWidth <= 768 || window.innerWidth / window.innerHeight < 1;
+                    const isMobileClub = window.innerWidth <= 768 || window.innerWidth / window.innerHeight < 1;
                         if (isMobileClub && clubTypeClass === 'iron') {
-                            clubSwipeElement.style.setProperty('left', isOffTeeBox ? 'calc(50% - 34px)' : 'calc(50% - 30px)', 'important');
+                            clubSwipeElement.style.setProperty('left', isOffTeeBox ? 'calc(50% - 48px)' : 'calc(50% - 44px)', 'important');
                         } else {
                             clubSwipeElement.style.left = '';
                         }
