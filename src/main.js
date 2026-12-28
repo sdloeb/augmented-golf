@@ -123,7 +123,7 @@ window.showPenaltyNotice = function (message, callback) {
     msgEl.innerText = message;
     overlay.style.display = 'flex';
 
-  const dismiss = (e) => {
+const dismiss = (e) => {
         if (e && e.type === 'touchstart') e.preventDefault();
         overlay.style.display = 'none';
         okBtn.removeEventListener('click', dismiss);
@@ -1291,7 +1291,7 @@ function clearTransientEffects() {
         snowParticles.length = 0;
     }
 // START REPLACE: main.js -> clearTransientEffects()
-    for (let i = 0; i < sandParticles.length; i++) {
+for (let i = 0; i < sandParticles.length; i++) {
         const p = sandParticles[i];
         scene.remove(p.mesh);
         if (p.mesh.material) p.mesh.material.dispose();
@@ -1302,7 +1302,6 @@ function clearTransientEffects() {
         sandGrainGeo = null;
     }
 }
-// END REPLACE
 
 function generateHazards() {
     clearHazardMeshes();
@@ -2289,6 +2288,14 @@ function resetEntireGame(advanceHole = false) {
         // Add a safety buffer zone to encompass wide fairway contours and curves nicely
         wpMinX -= 30; wpMaxX += 30; wpMinZ -= 30; wpMaxZ += 30;
 
+const shadowObstacles = (physics && physics.obstacles)
+        ? physics.obstacles.map(obs => ({
+            x: obs.x,
+            z: obs.z,
+            radius: obs.type === 'tree' ? obs.foliageRadius * 0.85 : obs.radius * 1.35
+        }))
+        : null;
+
         for (let i = 0; i < posAttr.count; i++) {
             const localX = posAttr.getX(i);
             const localY = posAttr.getY(i);
@@ -2635,23 +2642,22 @@ function resetEntireGame(advanceHole = false) {
                 const tTurfShadow = 1.0 - (shortestDistToBunkerEdge / 0.8);
                 shadowMultiplier *= THREE.MathUtils.lerp(1.0, 0.65, tTurfShadow);
             }
-            if (physics && physics.obstacles) {
-                physics.obstacles.forEach(obs => {
-                    const dx = worldX - obs.x;
-                    const dz = worldZ - obs.z;
-                    const dist = Math.sqrt(dx * dx + dz * dz);
-                    const shadowRadius = obs.type === 'tree' ? obs.foliageRadius * 0.85 : obs.radius * 1.35;
-
-                    if (dist < shadowRadius) {
-                        const t = dist / shadowRadius;
-                        const factor = t * t * (3 - 2 * t); // Smoothstep curve decay
-                        const localShadow = THREE.MathUtils.lerp(0.48, 1.0, factor); // 48% ambient darkness under foliage center
-                        if (localShadow < shadowMultiplier) {
-                            shadowMultiplier = localShadow;
-                        }
+           if (shadowObstacles) {
+            for (let o = 0; o < shadowObstacles.length; o++) {
+                const obs = shadowObstacles[o];
+                const dx = worldX - obs.x;
+                const dz = worldZ - obs.z;
+                const dist = Math.hypot(dx, dz);
+                if (dist < obs.radius) {
+                    const t = dist / obs.radius;
+                    const factor = t * t * (3 - 2 * t);
+                    const localShadow = THREE.MathUtils.lerp(0.48, 1.0, factor);
+                    if (localShadow < shadowMultiplier) {
+                        shadowMultiplier = localShadow;
                     }
-                });
+                }
             }
+        }
             if (waterShores.includes(targetMesh) && targetMesh.geometry.type === 'RingGeometry') {
                 colorAttr.setXYZ(i, colorAttr.getX(i) * shadowMultiplier, colorAttr.getY(i) * shadowMultiplier, colorAttr.getZ(i) * shadowMultiplier);
             } else {
