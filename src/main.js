@@ -1290,7 +1290,7 @@ function clearTransientEffects() {
         snowParticles.forEach(p => scene.remove(p));
         snowParticles.length = 0;
     }
-// START REPLACE: main.js -> clearTransientEffects()
+
 for (let i = 0; i < sandParticles.length; i++) {
         const p = sandParticles[i];
         scene.remove(p.mesh);
@@ -5259,7 +5259,7 @@ function animate() {
         const intersects = raycaster.intersectObjects(sceneryObjects, true); // Modify this line: Target sceneryObjects directly[cite: 2]
 
         // Reset all obstacles back to fully solid by default
-        sceneryObjects.forEach(mesh => { // Modify this line: Target sceneryObjects directly[cite: 2]
+        sceneryObjects.forEach(mesh => { 
             mesh.traverse(child => {
                 if (child.isMesh && child.material) {
                     if (Array.isArray(child.material)) {

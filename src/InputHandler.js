@@ -361,9 +361,9 @@ export class InputHandler {
             this.gaugeFill.style.height = `${pullRatio * 100}%`;
 
 
-    // START REPLACE
+    
             this.gaugeLabel.innerText = this.formatGaugeLabel(club, pullRatio);
-// END REPLACE
+
 
             if (currentY < this.maxPullY - 5) {
                 this.state = 'FORWARD';
