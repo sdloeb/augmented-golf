@@ -126,6 +126,21 @@ export class InputHandler {
         return putterGaugeMaxFeet(distanceInFeet);
     }
 
+    formatGaugeLabel(club, pullRatio) {
+        if (club.isGreen) {
+            return `${club.name}: ${Math.round(pullRatio * this.getPutterMaxFeet())} ft`;
+        }
+        if (window.isBumpOn) {
+            const bumpYards = Math.round(pullRatio * this.getBumpMaxYards());
+            const pinYards = this.getDistance ? this.getDistance() : bumpYards;
+            if (pinYards <= 30) {
+                return `Bump (${club.name}): ${Math.round(bumpYards * 3)} ft`;
+            }
+            return `Bump (${club.name}): ${bumpYards} / ${Math.round(pinYards)} yds`;
+        }
+        return `${club.name}: ${Math.round(pullRatio * club.maxYards)} yds`;
+    }
+
     updateGaugeClub() {
         if (!this.gaugeLabel) return;
         const club = this.getClubInfo();
@@ -133,14 +148,7 @@ export class InputHandler {
         if (this.gaugeFill) {
             this.gaugeFill.style.height = `${currentPull * 100}%`;
         }
-      if (club.isGreen) {
-            const maxFeet = this.getPutterMaxFeet();
-            const feet = Math.round(currentPull * maxFeet);
-            this.gaugeLabel.innerText = `${club.name}: ${feet} ft`;
-        } else {
-            const yards = Math.round(currentPull * club.maxYards);
-            this.gaugeLabel.innerText = `${club.name}: ${yards} yds`;
-        }
+      this.gaugeLabel.innerText = this.formatGaugeLabel(club, currentPull);
     }
 
     getTreeBackswingCap() {
@@ -353,22 +361,9 @@ export class InputHandler {
             this.gaugeFill.style.height = `${pullRatio * 100}%`;
 
 
-        if (club.isGreen) {
-                const maxFeet = this.getPutterMaxFeet();
-                const feet = Math.round(pullRatio * maxFeet);
-                this.gaugeLabel.innerText = `${club.name}: ${feet} ft`;
-           } else if (window.isBumpOn) {
-                const bumpYards = Math.round(pullRatio * this.getBumpMaxYards());
-                const pinYards = this.getDistance ? this.getDistance() : bumpYards;
-               if (pinYards <= 30) {
-                    this.gaugeLabel.innerText = `Bump (${club.name}): ${Math.round(bumpYards * 3)} ft`;
-                } else {
-                    this.gaugeLabel.innerText = `Bump (${club.name}): ${bumpYards} / ${Math.round(pinYards)} yds`;
-                }
-            } else {
-                const yards = Math.round(pullRatio * club.maxYards);
-                this.gaugeLabel.innerText = `${club.name}: ${yards} yds`;
-            }
+    // START REPLACE
+            this.gaugeLabel.innerText = this.formatGaugeLabel(club, pullRatio);
+// END REPLACE
 
             if (currentY < this.maxPullY - 5) {
                 this.state = 'FORWARD';
@@ -473,16 +468,9 @@ export class InputHandler {
 
             this.gaugeFill.style.height = `${pullRatio * 100}%`;
 
-            if (club.isGreen) {
-                const maxFeet = this.getPutterMaxFeet();
-                const feet = Math.round(pullRatio * maxFeet); this.gaugeLabel.innerText = `${club.name}: ${feet} ft`;
-           } else if (window.isBumpOn && (this.getDistance ? this.getDistance() : 30) <= 30) {
-                const feet = Math.round(pullRatio * club.maxYards * 3);
-                this.gaugeLabel.innerText = `${club.name}: ${feet} ft`;
-            } else {
-                const yards = Math.round(pullRatio * club.maxYards);
-                this.gaugeLabel.innerText = `${club.name}: ${yards} yds`;
-            }
+           // START REPLACE: InputHandler.js -> onMouseMove()
+            this.gaugeLabel.innerText = this.formatGaugeLabel(club, pullRatio);
+// END REPLACE
             if (currentY < this.maxPullY - 5) {
                 this.state = 'FORWARD';
                 this.forwardStartTime = performance.now();
