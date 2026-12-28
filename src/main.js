@@ -1290,13 +1290,19 @@ function clearTransientEffects() {
         snowParticles.forEach(p => scene.remove(p));
         snowParticles.length = 0;
     }
+// START REPLACE: main.js -> clearTransientEffects()
     for (let i = 0; i < sandParticles.length; i++) {
         const p = sandParticles[i];
         scene.remove(p.mesh);
         if (p.mesh.material) p.mesh.material.dispose();
     }
     sandParticles.length = 0;
+    if (sandGrainGeo) {
+        sandGrainGeo.dispose();
+        sandGrainGeo = null;
+    }
 }
+// END REPLACE
 
 function generateHazards() {
     clearHazardMeshes();
