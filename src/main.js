@@ -1721,8 +1721,8 @@ function resetEntireGame(advanceHole = false) {
         physics.updateGreenPosition(greenCenterX, greenCenterZ);
     }
 
-    // NEW: Prompt player for tutorial on Hole 1
-    if (currentHoleNumber === 1) {
+ if (currentHoleNumber === 1 && pendingTutorialPrompt) {
+        pendingTutorialPrompt = false;
         setTimeout(() => {
             showTutorialPrompt();
         }, 800);
@@ -5379,6 +5379,127 @@ function animate() {
     renderer.render(scene, camera); // Preserved: Main renderer pipeline stays intact
 }
 
+let pendingTutorialPrompt = false;
+
+function getHoleSummary(holeNum) {
+    const cfg = HOLES_CONFIG[holeNum];
+    if (!cfg) {
+        return { par: 4, yards: '---' };
+    }
+    let yards = '---';
+    if (cfg.waypoints && cfg.waypoints.length >= 2) {
+        const wp = cfg.waypoints;
+        const dx = wp[wp.length - 1].x - wp[0].x;
+        const dz = wp[wp.length - 1].z - wp[0].z;
+        yards = Math.round(Math.sqrt(dx * dx + dz * dz) * 2.76923);
+    }
+    return { par: cfg.par || 4, yards };
+}
+
+function startFromHoleSelect(holeNum) {
+    const overlay = document.getElementById('holeSelectOverlay');
+    if (overlay) overlay.remove();
+
+    currentHoleNumber = holeNum;
+    pendingTutorialPrompt = (holeNum === 1);
+    resetEntireGame(false);
+}
+
+function showHoleSelectScreen() {
+    const existing = document.getElementById('holeSelectOverlay');
+    if (existing) existing.remove();
+
+    const isPortrait = window.innerWidth <= 768 || (window.innerWidth / window.innerHeight < 1);
+
+    const overlay = document.createElement('div');
+    overlay.id = 'holeSelectOverlay';
+    overlay.style.cssText = [
+        'position:fixed',
+        'inset:0',
+        'background:rgba(10, 22, 15, 0.92)',
+        'display:flex',
+        'flex-direction:column',
+        'justify-content:center',
+        'align-items:center',
+        'padding:16px',
+        'z-index:1000010',
+        'font-family:Georgia,serif',
+        'overflow-y:auto'
+    ].join(';');
+
+    const panel = document.createElement('div');
+    panel.style.cssText = [
+        'width:100%',
+        'max-width:920px',
+        'background:linear-gradient(160deg,#2c4736,#18281e)',
+        'border:2px solid #ffcc66',
+        'border-radius:12px',
+        'padding:16px',
+        'box-shadow:0 14px 40px rgba(0,0,0,0.75)',
+        'box-sizing:border-box'
+    ].join(';');
+
+    const title = document.createElement('div');
+    title.innerText = 'SELECT HOLE (1–18)';
+    title.style.cssText = 'color:#fff;font-size:22px;font-weight:bold;text-align:center;margin-bottom:14px;letter-spacing:1px;';
+    panel.appendChild(title);
+
+    const grid = document.createElement('div');
+    grid.style.cssText = [
+        'display:grid',
+        `grid-template-columns:repeat(${isPortrait ? 3 : 6},minmax(0,1fr))`,
+        `gap:${isPortrait ? '8px' : '10px'}`
+    ].join(';');
+
+    for (let h = 1; h <= 18; h++) {
+        const { par, yards } = getHoleSummary(h);
+
+        const card = document.createElement('div');
+        card.style.cssText = [
+            'background:rgba(0,0,0,0.28)',
+            'border:1px solid rgba(255,255,255,0.18)',
+            'border-radius:8px',
+            'padding:8px 6px',
+            'display:flex',
+            'flex-direction:column',
+            'align-items:center',
+            'gap:4px'
+        ].join(';');
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.innerText = `Hole ${h}`;
+        btn.style.cssText = [
+            'width:100%',
+            'padding:6px 4px',
+            'border:none',
+            'border-radius:6px',
+            'background:#00ffcc',
+            'color:#091712',
+            'font-weight:bold',
+            `font-size:${isPortrait ? '13px' : '14px'}`,
+            'cursor:pointer'
+        ].join(';');
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            startFromHoleSelect(h);
+        });
+
+        const meta = document.createElement('div');
+        meta.innerText = `${yards === '---' ? '---' : `${yards} yds`} · Par ${par}`;
+        meta.style.cssText = `color:#e8f3ec;font-size:${isPortrait ? '11px' : '12px'};text-align:center;`;
+
+        card.appendChild(btn);
+        card.appendChild(meta);
+        grid.appendChild(card);
+    }
+
+    panel.appendChild(grid);
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+}
+
+
 function init() {
     // 1. Create the 3D World Scene
     scene = new THREE.Scene();
@@ -6302,6 +6423,7 @@ function init() {
     generateNewWind();
     updateDistanceDisplay();
     resetEntireGame();
+    showHoleSelectScreen();
 
     // 1. SAFARI GESTURE INTERRUPTER: Constantly forcing manual overrides crashes Safari's zooming logic
     document.addEventListener('gesturestart', (e) => {
