@@ -1303,7 +1303,7 @@ function generateHazards() {
     const numWater = 1 + Math.floor(Math.random() * 2);
     const numSand = Math.floor(Math.random() * 4);  // 0 to 3
 
- const checkOverlap = (x, z, r, list, padding = 0) => {
+const checkOverlap = (x, z, r, list, padding = 0) => {
         return list.some(mesh => {
             if (mesh.userData && mesh.userData.isCollar) return false;
             const dx = x - mesh.position.x;
