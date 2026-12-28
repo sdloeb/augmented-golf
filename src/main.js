@@ -791,7 +791,7 @@ function getPuttingAddressCam() {
 function getPuttingAddressBallScale() {
     // Locked to the cup: 0.25 geo * scale * 2 vs CUP_RIM diameter 0.23 ≈ real 4.25" / 1.68".
     const { isMobile } = getPuttingAddressCam();
-    return isMobile ? 0.150 : 0.134;
+    return isMobile ? 0.130 : 0.116;
 }
 
 function getPuttingAddressPutterScale(ballOnGreen) {
@@ -4286,10 +4286,9 @@ function animate() {
 
             if (teeBox && teeBox.visible) {
                 window.shotStartScale = isCurrentMobile ? 0.55 : 0.55;
-            } else if (launchedFromGreenSurface) {
-                // MODIFIED: Changed from 0.30 to 0.22 to match your smaller ball profile at launch
-                window.shotStartScale = getPuttingAddressBallScale(); window.shotStartScale = 0.22;
-            } else {
+          } else if (launchedFromGreenSurface) {
+        window.shotStartScale = getPuttingAddressBallScale();
+    } else {
                 // FIXED: Factor in the exact proximity factor active at address so the ball launches at its true rendered size
                 const addressCamDist = camera.position.distanceTo(ball.position);
                 const baseScale = isCurrentMobile ? 0.55 : 0.51;
@@ -4403,11 +4402,11 @@ function animate() {
         if (teeBox && teeBox.visible) {
             ballTargetScale = isMobile ? 0.35 : 0.35;
         } else if (onGreen) {
+    } else if (onGreen) {
             ballTargetScale = (currentClub && currentClub.name === 'Putter')
                 ? getPuttingAddressBallScale()
-                : 0.14
-                 * scaleFactor;
-        } else if (isChippingClose && !isSand) {
+                : 0.14 * scaleFactor;
+        }else if (isChippingClose && !isSand) {
             ballTargetScale = 0.14 * scaleFactor;
         } else {
             ballTargetScale = (isSand ? 0.26 : 0.27) * scaleFactor;
