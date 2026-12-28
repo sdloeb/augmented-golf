@@ -1319,11 +1319,15 @@ function generateHazards() {
     const numWater = 1 + Math.floor(Math.random() * 2);
     const numSand = Math.floor(Math.random() * 4);  // 0 to 3
 
-    const checkOverlap = (x, z, r, list, padding = 0) => {
+ const checkOverlap = (x, z, r, list, padding = 0) => {
         return list.some(mesh => {
+            if (mesh.userData && mesh.userData.isCollar) return false;
             const dx = x - mesh.position.x;
             const dz = z - mesh.position.z;
-            const meshRadius = mesh.userData && mesh.userData.radius !== undefined ? mesh.userData.radius : (mesh.geometry.parameters.radius || 0); // Add this line
+            const geomRadius = mesh.geometry && mesh.geometry.parameters ? mesh.geometry.parameters.radius : 0;
+            const meshRadius = mesh.userData && mesh.userData.radius !== undefined
+                ? mesh.userData.radius
+                : (geomRadius || 0);
             return Math.sqrt(dx * dx + dz * dz) < (r + meshRadius + padding);
         });
     };
