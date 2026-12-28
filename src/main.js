@@ -123,7 +123,8 @@ window.showPenaltyNotice = function (message, callback) {
     msgEl.innerText = message;
     overlay.style.display = 'flex';
 
-    const dismiss = () => {
+  const dismiss = (e) => {
+        if (e && e.type === 'touchstart') e.preventDefault();
         overlay.style.display = 'none';
         okBtn.removeEventListener('click', dismiss);
         okBtn.removeEventListener('touchstart', dismiss);
@@ -873,8 +874,8 @@ function updateDistanceDisplay() {
             const shouldHide = shouldHideFlag(touch.onGreen || isPuttingClub, preciseFeet, physics.isMoving, window.wasFlagHiddenOnShot);
             if (shouldHide) {
                 if (!flagHideTimeout && pin.visible) {
-                    // Delay = 600ms camera pan + 1000ms (1 second after camera view is set)
-                    const delay = (POST_SHOT_DELAY || 600) + 1000;
+                   // Delay = 2500ms POST_SHOT_DELAY + 1000ms (1 second after camera view is set)
+                    const delay = (POST_SHOT_DELAY || 2500) + 1000;
                     flagHideTimeout = setTimeout(() => {
                         if (pin) pin.visible = false;
                         if (flag) flag.visible = false;
