@@ -7,7 +7,6 @@ import { HOLES_CONFIG } from './HolesConfig.js';
 import { WildlifeManager } from './WildlifeManager.js';
 import { disposeObject3D, disposeMeshList } from './Resources.js';
 import { buildHeightField, sampleHeightField } from './HeightField.js';
-import { deformVisualGreen, deformCourse } from './GroundMesh.js';
 import {
     isFairwayHidden,
     fairwayWidthAt,
@@ -27,7 +26,6 @@ import {
     buildSnakeSand,
     buildLake,
     addBuiltHazards,
-    buildCliffWall,
     sandPhysics,
     waterPhysics,
     lakeRadiusAtAngle,
@@ -37,7 +35,6 @@ import {
     attachSandClip
 } from './HazardFactory.js';
 import {
-    COURSE_YARDS_PER_UNIT,
     FRINGE_WIDTH_UNITS,
     PUTT_FEET_PER_UNIT,
     FLAG_HIDE_FEET,
@@ -50,9 +47,8 @@ import {
     getGreenTouch,
     fringeOuterRadius,
     formatLeftoverDisplay,
-  shouldHideFlag,
-    isPuttingLie,
-    greenRadiusAt
+    shouldHideFlag,
+    isPuttingLie
 } from './PuttingSystem.js';
 
 // Floor/fairway vertex spacing is unchanged
@@ -65,8 +61,21 @@ const COURSE_HEIGHT_CELL = 1.0;
 
 
 window.getGreenRadiusAtAngle = function (angle, baseRadius, shapeType) {
-    return greenRadiusAt(angle, baseRadius, shapeType);
+    if (!shapeType || shapeType === 'circle') return baseRadius;
+    if (shapeType === 'oval') {
+        return baseRadius * (1.0 + 0.24 * Math.cos(angle * 2));
+    }
+    if (shapeType === 'kidney') {
+        // AMPLIFIED: Increased coefficients from 0.16/0.08 to 0.26/0.18 to force an unmistakable, 
+        // high-contrast deep bean indentation visible from any camera zoom angle
+        return baseRadius * (1.0 + 0.26 * Math.sin(angle) + 0.18 * Math.cos(angle * 2));
+    }
+    if (shapeType === 'wavy') {
+        return baseRadius * (1.0 + 0.12 * Math.sin(angle * 3) + 0.04 * Math.cos(angle * 5));
+    }
+    return baseRadius;
 };
+
 
 
 
@@ -740,13 +749,6 @@ let holePosition = new THREE.Vector3(0, 0.25, -55); // Center of the green targe
 let isSinking = false;
 let flagHideTimeout = null;
 
-function clearFlagHideTimer() {
-    if (flagHideTimeout) {
-        clearTimeout(flagHideTimeout);
-        flagHideTimeout = null;
-    }
-}   
-
 const GREEN_RADIUS = 12.0;
 
 window.getHole3CliffPadding = function (z) {
@@ -766,17 +768,23 @@ function onWindowResize() {
     document.documentElement.style.setProperty('--club-scale', window.innerHeight / 1080);
 }
 
+function getViewportFraming() {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const portraitRatio = aspect < 1 ? Math.min(1.22, 1 / Math.sqrt(aspect)) : 1.0;
+    return { isPortrait: aspect < 1, aspect, portraitRatio };
+}
+
 function getPuttingAddressCam() {
-    const isMobile = window.innerWidth <= 768 || window.innerWidth / window.innerHeight < 1;
+    const { isPortrait } = getViewportFraming();
     const puttDistUnits = (ball && holePosition)
         ? Math.hypot(holePosition.x - ball.position.x, holePosition.z - ball.position.z)
         : 3.0;
     const addressCamBoost = Math.max(0, Math.min(1.6, (puttDistUnits - 3.0) * 0.18));
-    const baseCamDist = isMobile ? 2.2 : 2.4;
+    const baseCamDist = isPortrait ? 2.2 : 2.4;
     const baseCamHeight = 1.1;
     const camRatio = Math.hypot(baseCamDist + addressCamBoost, baseCamHeight + addressCamBoost * 0.2)
         / Math.hypot(baseCamDist, baseCamHeight);
-    return { isMobile, camRatio };
+    return { isMobile: isPortrait, camRatio };
 }
 
 function getPuttingAddressBallScale() {
@@ -785,36 +793,12 @@ function getPuttingAddressBallScale() {
     return isMobile ? 0.150 : 0.134;
 }
 
-function getFieldBallScale(camDist, isSand = false) {
-    // Match apparent screen size across mobile (FOV 72) and desktop (FOV 65) at equal distance
-    const fovDeg = camera ? camera.fov : 65;
-    const aspect = window.innerWidth / window.innerHeight;
-    const fovRef = aspect < 1 ? 72 : 65;
-    const fovRatio = Math.tan(THREE.MathUtils.degToRad(fovDeg * 0.5))
-        / Math.tan(THREE.MathUtils.degToRad(fovRef * 0.5));
-
-    // Smooth distance curve: ~0.16 up close (2.5u) -> ~0.35 at full stance (4.8u+)
-    const t = THREE.MathUtils.smoothstep(camDist, 2.2, 5.2);
-    let scale = THREE.MathUtils.lerp(0.16, 0.35, t) * fovRatio;
-    if (isSand) scale *= 0.92;
-    return THREE.MathUtils.clamp(scale, 0.14, 0.42);
-}
-
-function getPuttingAddressPutterScale(ballOnGreen, dynamicBottom) {
+function getPuttingAddressPutterScale(ballOnGreen) {
     const { isMobile, camRatio } = getPuttingAddressCam();
-    const ballScale = getPuttingAddressBallScale();
-    const baseBallScale = 0.134;
-    const ballRatio = ballScale / baseBallScale;
-
-    // Normalize against a ~24% address baseline so taller/shorter slopes stay proportional
-    const bottomRef = isMobile ? 21.5 : 22.5;
-    const bottomRatio = (typeof dynamicBottom === 'number')
-        ? THREE.MathUtils.clamp(dynamicBottom / bottomRef, 0.85, 1.25)
-        : 1.0;
-
-    const lieBoost = ballOnGreen ? 1.0 : 1.14;
-    const scale = 0.67 * ballRatio * bottomRatio * lieBoost * (1.60 / Math.max(1, camRatio));
-    return THREE.MathUtils.clamp(scale, 0.48, 0.90);
+    const farScale = ballOnGreen
+        ? (isMobile ? 0.52 : 0.67)
+        : (isMobile ? 0.67 : 0.67);
+    return farScale * (1.60 / Math.max(1, camRatio));
 }
 
 
@@ -1113,10 +1097,10 @@ function updateDistanceDisplay() {
             const maxFt = input.getPutterMaxFeet();
             yardsSpan.innerText = `(${maxFt} ft)`;
         } else {
-if (isBumpOn) {
-                const maxYds = input.getBumpMaxYards(currentIdx);
+            if (isBumpOn) {
+                const maxYds = input.getBumpMaxYards();
                 const distYds = input.getDistance ? input.getDistance() : maxYds;
-                yardsSpan.innerText = distYds <= 33 ? `Bump (${Math.round(maxYds * 3)} ft)` : `Bump (${Math.round(maxYds)} yds)`;
+                yardsSpan.innerText = distYds < 25 ? `(${Math.round(maxYds * 3)} ft)` : `(${Math.round(maxYds)} yds)`;
             } else {
                 yardsSpan.innerText = `(${Math.round(clubList[currentIdx].maxYards)} yds)`;
             }
@@ -1288,8 +1272,8 @@ function applyHoleWeatherAudio() {
 
 function applyHoleWeather() {
     const roll = Math.random();
-    isRaining = roll < 0.10;
-    isSnowing = !isRaining && roll < 0.20;
+    isRaining = roll < 0.05;
+    isSnowing = !isRaining && roll < 0.05;
     document.body.classList.toggle('storm-mode', isRaining);
     document.body.classList.toggle('snow-mode', isSnowing);
     applyHoleWeatherAudio();
@@ -1515,8 +1499,8 @@ function resetEntireGame(advanceHole = false) {
     let holeConfig = HOLES_CONFIG[currentHoleNumber] || null;
 
     // Championship Procedural Generator fallback: runs only if no manual config exists
-  if (!holeConfig) {
-        const UNIT_YARDS = COURSE_YARDS_PER_UNIT;
+    if (!holeConfig) {
+        const UNIT_YARDS = 2.76923; // Fixed spatial engine multiplier matching game scaling
         const parRoll = Math.random();
 
         if (parRoll < 0.20) {
@@ -1731,8 +1715,8 @@ function resetEntireGame(advanceHole = false) {
         physics.updateGreenPosition(greenCenterX, greenCenterZ);
     }
 
-   // NEW: Prompt player for tutorial on first hole unless disabled in holeConfig
-    if (currentHoleNumber === 1 && !(holeConfig && holeConfig.skipTutorialPrompt)) {
+    // NEW: Prompt player for tutorial on Hole 1
+    if (currentHoleNumber === 1) {
         setTimeout(() => {
             showTutorialPrompt();
         }, 800);
@@ -1761,6 +1745,15 @@ function resetEntireGame(advanceHole = false) {
 
     if (holeConfig && holeConfig.slopeProfile) {
         generatedSlopeProfile = holeConfig.slopeProfile;
+    } else if (currentHoleNumber === 3) {
+        generatedSlopeProfile = {
+            backLeft: { rx: -0.04, rz: 0.01 },
+            backRight: { rx: -0.03, rz: 0.01 },
+            midLeft: { rx: -0.05, rz: 0.00 },
+            midRight: { rx: -0.04, rz: 0.00 },
+            frontLeft: { rx: -0.03, rz: -0.02 },
+            frontRight: { rx: -0.02, rz: -0.02 }
+        };
     }
 
     // Pass the full contoured landscape configurations down to the physics machine instance
@@ -1791,17 +1784,162 @@ function resetEntireGame(advanceHole = false) {
                 getGroundHeight: (hx, hzZ) => physics.getGroundHeight(hx, hzZ)
             }), sandTraps, waterHazards, waterShores);
 
-if (hz.type === 'ocean') {
-                addBuiltHazards(
-                    scene,
-                    buildCliffWall({ ...hz, getCliffPadding: window.getHole3CliffPadding }, physics),
-                    sandTraps,
-                    waterHazards,
-                    waterShores
-                );
+            if (hz.type === 'ocean') {
+
+
+
+
+                // MODIFIED: Fully synchronized path metrics and expanded boundaries to perfectly clear the putting green radius cleanly
+                const cliffCanvas = document.createElement('canvas');
+                cliffCanvas.width = 64; cliffCanvas.height = 128;
+                const cliffCtx = cliffCanvas.getContext('2d');
+                // Render organic vertical stacked strata layers
+                for (let y = 0; y < 128; y++) {
+                    let strata = Math.sin(y * 0.15) * 0.4 + Math.cos(y * 0.05) * 0.3 + Math.sin(y * 0.4) * 0.1;
+                    if (strata > 0.25) cliffCtx.fillStyle = '#caba94';       // Sandy Tan bands
+                    else if (strata > -0.1) cliffCtx.fillStyle = '#8a7b67'; // Earthy Clay layer
+                    else if (strata > -0.5) cliffCtx.fillStyle = '#595145'; // Darker Rock Strata
+                    else cliffCtx.fillStyle = '#423b32';                    // Deep Bedrock Charcoal
+                    cliffCtx.fillRect(0, y, 64, 1);
+                    if (Math.random() > 0.85) { cliffCtx.fillStyle = 'rgba(0,0,0,0.15)'; cliffCtx.fillRect(0, y, 64, 1); }
+                }
+                // Add random rock grit specks
+                for (let n = 0; n < 400; n++) {
+                    cliffCtx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)';
+                    cliffCtx.fillRect(Math.floor(Math.random() * 64), Math.floor(Math.random() * 128), 1, 1);
+                }
+                const cliffTexture = new THREE.CanvasTexture(cliffCanvas);
+                cliffTexture.wrapS = THREE.RepeatWrapping; cliffTexture.wrapT = THREE.RepeatWrapping;
+                cliffTexture.repeat.set(1, 1);
+                const wallMat = new THREE.MeshStandardMaterial({
+                    map: cliffTexture,
+                    bumpMap: cliffTexture,
+                    bumpScale: 0.14,
+                    roughness: 0.95,
+                    side: THREE.DoubleSide
+                });
+
+                // One continuous ribbon instead of stacked boxes so the ocean edge stays a smooth curve
+                const startZ = -78.0;
+                const endZ = -215.0;
+                const sampleStep = 0.35;
+                const wallH = 50.0;
+                const uvTile = 7.0;
+                const stations = [];
+
+                const sampleCliffStation = (currentZ) => {
+                    let pathCenter = 0;
+                    if (currentZ >= -125) {
+                        pathCenter = THREE.MathUtils.lerp(0, -14.0, (10 - currentZ) / 135);
+                    } else {
+                        pathCenter = THREE.MathUtils.lerp(-14.0, 14.0, Math.min(1.0, (-125 - currentZ) / 55));
+                    }
+
+                    const cliffEdgeLimit = pathCenter + window.getHole3CliffPadding(currentZ);
+                    const trueCrestHeight = physics.getCourseHeight(cliffEdgeLimit - 0.55, currentZ);
+
+                    let ruggedIntensity = 1.0;
+                    if (currentZ >= -125) {
+                        ruggedIntensity = 0.0;
+                    } else if (currentZ > -135) {
+                        ruggedIntensity = (-125 - currentZ) / 10.0;
+                    }
+
+                    const leftExtension = 2.4;
+                    const topExtension = 2.0;
+                    let baseWidth = currentZ >= -140.0 ? (1.1 + leftExtension) : (5.0 + topExtension);
+                    let shiftLeft = currentZ >= -140.0 ? leftExtension : topExtension;
+                    if (currentZ < -140.0 && currentZ > -152.0) {
+                        const tBlend = (-140.0 - currentZ) / 12.0;
+                        baseWidth = THREE.MathUtils.lerp(1.1 + leftExtension, 5.0 + topExtension, tBlend);
+                        shiftLeft = THREE.MathUtils.lerp(leftExtension, topExtension, tBlend);
+                    }
+
+                    const rockWidth = baseWidth + (Math.sin(currentZ * 1.5) * 0.3 * ruggedIntensity);
+                    const ruggedOffset = Math.cos(currentZ * 2.5) * 0.12 * ruggedIntensity;
+                    const innerX = cliffEdgeLimit + ruggedOffset - shiftLeft;
+                    const outerX = innerX + rockWidth;
+                    return { z: currentZ, innerX, outerX, topY: trueCrestHeight + 0.10 };
+                };
+
+                for (let currentZ = startZ; currentZ >= endZ; currentZ -= sampleStep) {
+                    stations.push(sampleCliffStation(currentZ));
+                }
+                if (Math.abs(stations[stations.length - 1].z - endZ) > 0.001) {
+                    stations.push(sampleCliffStation(endZ));
+                }
+
+                const pos = [];
+                const uvs = [];
+                const indices = [];
+                let distAlong = 0;
+                for (let i = 0; i < stations.length; i++) {
+                    const s = stations[i];
+                    if (i > 0) {
+                        const p = stations[i - 1];
+                        distAlong += Math.hypot(s.outerX - p.outerX, s.z - p.z);
+                    }
+                    const u = distAlong / uvTile;
+                    const bottomY = s.topY - wallH;
+                    pos.push(s.outerX, s.topY, s.z);
+                    pos.push(s.outerX, bottomY, s.z);
+                    pos.push(s.innerX, s.topY, s.z);
+                    pos.push(s.innerX, bottomY, s.z);
+                    pos.push(s.innerX, s.topY, s.z);
+                    pos.push(s.outerX, s.topY, s.z);
+                    uvs.push(u, 0, u, 3.5, u, 0, u, 3.5, u, 0, u, 1);
+                    if (i < stations.length - 1) {
+                        const a = i * 6;
+                        const b = (i + 1) * 6;
+                        indices.push(a, a + 1, b + 1, a, b + 1, b);
+                        indices.push(a + 2, b + 2, b + 3, a + 2, b + 3, a + 3);
+                        indices.push(a + 4, a + 5, b + 5, a + 4, b + 5, b + 4);
+                    }
+                }
+                const last = (stations.length - 1) * 6;
+                indices.push(0, 2, 3, 0, 3, 1);
+                indices.push(last, last + 1, last + 3, last, last + 3, last + 2);
+
+                const wallGeo = new THREE.BufferGeometry();
+                wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+                wallGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+                wallGeo.setIndex(indices);
+                wallGeo.computeVertexNormals();
+                const cliffWall = new THREE.Mesh(wallGeo, wallMat);
+                scene.add(cliffWall);
+                waterShores.push(cliffWall);
+
+                const rockMatA = new THREE.MeshStandardMaterial({ color: 0x6a6458, roughness: 0.97, flatShading: true });
+                const rockMatB = new THREE.MeshStandardMaterial({ color: 0x4a453c, roughness: 0.98, flatShading: true });
+                const rockGeos = [
+                    new THREE.DodecahedronGeometry(0.62, 0),
+                    new THREE.IcosahedronGeometry(0.52, 0),
+                    new THREE.DodecahedronGeometry(0.44, 0)
+                ];
+                const rockStep = 1.05;
+                for (let currentZ = startZ; currentZ >= endZ; currentZ -= rockStep) {
+                    const s = sampleCliffStation(currentZ);
+                    for (let r = 0; r < 5; r++) {
+                        const rock = new THREE.Mesh(rockGeos[r % 3], (r + Math.floor(Math.abs(currentZ))) % 2 ? rockMatB : rockMatA);
+                        const row = r < 3 ? 0 : 1;
+                        const col = r % 3;
+                        const out = 0.25 + col * 0.55 + row * 0.85;
+                        const down = row * 1.15 + col * 0.18;
+                        const along = (col - 1) * 0.32;
+                        rock.position.set(
+                            s.innerX + out + Math.sin(currentZ * 2.1 + r) * 0.16,
+                            s.topY - down + 0.22,
+                            s.z + along + Math.cos(currentZ * 1.6 + r) * 0.12
+                        );
+                        const sc = 0.72 + ((r * 17 + Math.abs(Math.sin(currentZ * 0.37) * 10)) % 7) * 0.08;
+                        rock.scale.set(sc * (0.9 + (r % 3) * 0.08), sc * (0.62 + (r % 2) * 0.18), sc * (0.95 + (col % 2) * 0.08));
+                        rock.rotation.set(currentZ * 0.41 + r * 0.7, currentZ * 0.22 + r, currentZ * 0.33 + r * 1.1);
+                        scene.add(rock);
+                        waterShores.push(rock);
+                    }
+                }
             }
         });
-        
 
         if (physics) {
             physics.sandTraps = sandTraps;
@@ -2002,38 +2140,525 @@ if (hz.type === 'ocean') {
     // Deform the visual green mesh geometries to create real 3D ridges and valleys.
     // contourStrength > 1 deepens slope shading for Green View contour reads.
     // colorsOnly skips height/normal rebuilds when only toggling the read boost.
-   const groundContext = () => ({
-    physics,
-    floor,
-    fairway,
-    green,
-    greenGrid,
-    greenFringe,
-    greenCenterZ,
-    currentHoleConfig,
-    courseHeightField,
-    waterHazards,
-    sandTraps,
-    waterShores
-});
+    const deformVisualGreenMesh = (targetMesh, contourStrength = 1, colorsOnly = false) => {
+        if (!targetMesh) return;
+        const posAttr = targetMesh.geometry.attributes.position;
+        const strength = Math.max(0.5, contourStrength);
 
-const deformVisualGreenMesh = (targetMesh, contourStrength = 1, colorsOnly = false) => {
-    deformVisualGreen(targetMesh, groundContext(), contourStrength, colorsOnly);
-};
+        // Initialize or fetch the geometry color attribute array dynamically
+        let colorAttr = targetMesh.geometry.attributes.color;
+        if (!colorAttr) {
+            const colors = new Float32Array(posAttr.count * 3);
+            targetMesh.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            colorAttr = targetMesh.geometry.attributes.color;
+        }
 
-applyGreenContourShading = (boosted) => {
-    // 5.8x was chosen so typical 0.10–0.18 mound heights read clearly in Green View
-    const strength = boosted ? 4.6 : 1.0;
-    deformVisualGreenMesh(green, strength, true);
-    deformVisualGreenMesh(greenFringe, strength, true);
-    setGreenViewMaterialReadMode(boosted);
-};
-greenContourBoostActive = false;
-setGreenViewMaterialReadMode(false);
+        for (let i = 0; i < posAttr.count; i++) {
+            const localX = posAttr.getX(i);
+            const localY = posAttr.getY(i);
 
-const deformCourseMesh = (targetMesh, useScale = false) => {
-    deformCourse(targetMesh, groundContext(), useScale);
-};
+            const worldX = localX * targetMesh.scale.x + targetMesh.position.x;
+            const worldZ = -localY * targetMesh.scale.y + targetMesh.position.z;
+
+            let calculatedHeight = physics.getGroundHeight(worldX, worldZ);
+
+
+
+            // --- HIGH-PRECISION HEIGHT ELEVATION & BEVEL TAPER ---
+            if (targetMesh === green) {
+                calculatedHeight += 0.020;
+            } else if (targetMesh === greenGrid) {
+                calculatedHeight += 0.025;
+            } else if (targetMesh === greenFringe) {
+                // Taper fringe collar smoothly from green inner edge (+0.019) down to fairway/rough outer edge (+0.012)
+                const innerEdgeR = window.getGreenRadiusAtAngle(Math.atan2(localY, localX), window.activeGreenRadius || 12.0, window.activeGreenShape || 'circle'); const localDist = Math.hypot(localX, localY);
+                const tFringe = THREE.MathUtils.clamp((localDist - innerEdgeR) / 1.0, 0, 1);
+                const smoothFringe = THREE.MathUtils.smoothstep(tFringe, 0, 1);
+                calculatedHeight += THREE.MathUtils.lerp(0.019, 0.012, smoothFringe);
+            }
+
+            if (!colorsOnly) {
+                posAttr.setZ(i, calculatedHeight);
+            }
+
+            // --- REALISTIC TURF SHADE CONTRAST GENERATOR ---
+            let baseR = 0.066, baseG = 0.666, baseB = 0.266; // Standard Green (0x11aa44)
+            if (targetMesh === greenFringe) {
+                const innerEdgeR = window.getGreenRadiusAtAngle(Math.atan2(localY, localX), window.activeGreenRadius || 12.0, window.activeGreenShape || 'circle'); const localDist = Math.hypot(localX, localY);
+                const tFringe = THREE.MathUtils.clamp((localDist - innerEdgeR) / 1.0, 0, 1);
+                // Blend two-tone collar from bright green inner seam to crisp dark green outer collar
+                baseR = THREE.MathUtils.lerp(0.080, 0.105, tFringe);
+                baseG = THREE.MathUtils.lerp(0.580, 0.478, tFringe);
+                baseB = THREE.MathUtils.lerp(0.245, 0.227, tFringe);
+            }
+
+            // Evaluate elevation delta relative to the stable pin cup height baseline
+            const centerHeight = physics.getGroundHeight(targetMesh.position.x, targetMesh.position.z);
+            const heightDiff = calculatedHeight - centerHeight;
+
+            // === REPLACE WITH THIS EXACT BLOCK ===
+            const delta = 0.15;
+            const hL = physics.getGroundHeight(worldX - delta, worldZ);
+            const hR = physics.getGroundHeight(worldX + delta, worldZ);
+            const hB = physics.getGroundHeight(worldX, worldZ - delta); // Corrected: Back is negative Z axis
+            const hF = physics.getGroundHeight(worldX, worldZ + delta); // Corrected: Front is positive Z axis
+            const slopeX = (hL - hR) / (2 * delta); // Corrected: Left - Right to match PhysicsEngine.js
+            const slopeZ = (hB - hF) / (2 * delta); // Corrected: Back - Front to match PhysicsEngine.js
+            const steepness = Math.sqrt(slopeX * slopeX + slopeZ * slopeZ);
+
+            // Soft contour read: keep turf green, only vary brightness (no black/white blotches)
+            const slopeShading = ((-slopeX - slopeZ) * 0.40 - (steepness * 0.16)) * strength;
+            const boost = Math.max(0, strength - 1);
+            const blend = THREE.MathUtils.clamp(
+                heightDiff * (0.35 * strength) + slopeShading,
+                -0.28 - 0.12 * boost,
+                0.24 + 0.10 * boost
+            );
+
+            if (strength > 1.01) {
+                // Multiply base green by a mild shade factor so hue stays turf-like
+                const shade = THREE.MathUtils.clamp(1.0 + blend * 0.95, 0.40, 1.50);
+                let r = baseR * shade;
+                let g = baseG * shade;
+                let b = baseB * shade;
+                r = THREE.MathUtils.clamp(r, 0.02, 0.30);
+                g = THREE.MathUtils.clamp(g, 0.16, 0.96);
+                b = THREE.MathUtils.clamp(b, 0.07, 0.50);
+                colorAttr.setXYZ(i, r, g, b);
+            } else {
+                // Normal play: original additive turf shading
+                let r = baseR + blend * 0.13;
+                let g = baseG + blend * 0.46;
+                let b = baseB + blend * 0.17;
+                colorAttr.setXYZ(i, r, g, b);
+            }
+        }
+        // Notify the GPU to refresh the coordinates and re-render lighting highlights
+        if (!colorsOnly) {
+            posAttr.needsUpdate = true;
+            targetMesh.geometry.computeVertexNormals();
+        }
+        if (colorAttr) colorAttr.needsUpdate = true;
+    };
+
+    applyGreenContourShading = (boosted) => {
+        // 5.8x was chosen so typical 0.10–0.18 mound heights read clearly in Green View
+        const strength = boosted ? 4.6 : 1.0;
+        deformVisualGreenMesh(green, strength, true);
+        deformVisualGreenMesh(greenFringe, strength, true);
+        setGreenViewMaterialReadMode(boosted);
+    };
+    greenContourBoostActive = false;
+    setGreenViewMaterialReadMode(false);
+
+    const deformCourseMesh = (targetMesh, useScale = false) => {
+        if (!targetMesh) return;
+        const posAttr = targetMesh.geometry.attributes.position;
+        const scaleX = useScale ? targetMesh.scale.x : 1;
+        const scaleY = useScale ? targetMesh.scale.y : 1;
+        const uvAttr = targetMesh.geometry.attributes.uv;
+
+
+        // Initialize or fetch the ground vertex color array dynamically
+        let colorAttr = targetMesh.geometry.attributes.color;
+        if (!colorAttr) {
+            const colors = new Float32Array(posAttr.count * 3);
+            colors.fill(1.0); // Base unshaded white
+            targetMesh.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            colorAttr = targetMesh.geometry.attributes.color;
+        }
+
+        // Precompute the dynamic bounding corridor of the current hole's waypoints
+        let wpMinX = Infinity, wpMaxX = -Infinity, wpMinZ = Infinity, wpMaxZ = -Infinity;
+        const activeWaypoints = (currentHoleConfig && currentHoleConfig.waypoints) ? currentHoleConfig.waypoints : null;
+        if (activeWaypoints) {
+            activeWaypoints.forEach(wp => {
+                if (wp.x < wpMinX) wpMinX = wp.x; if (wp.x > wpMaxX) wpMaxX = wp.x;
+                if (wp.z < wpMinZ) wpMinZ = wp.z; if (wp.z > wpMaxZ) wpMaxZ = wp.z;
+            });
+        } else {
+            wpMinX = -25; wpMaxX = 25; wpMinZ = -220; wpMaxZ = 45;
+        }
+        // Add a safety buffer zone to encompass wide fairway contours and curves nicely
+        wpMinX -= 30; wpMaxX += 30; wpMinZ -= 30; wpMaxZ += 30;
+
+        for (let i = 0; i < posAttr.count; i++) {
+            const localX = posAttr.getX(i);
+            const localY = posAttr.getY(i);
+
+            // Map local plane points to true world spaces, respecting dynamic mesh scales
+            const worldX = localX * scaleX + targetMesh.position.x;
+            const worldZ = -localY * scaleY + targetMesh.position.z;
+
+            // Rapid early-exit boundary check: if vertex is far out in background rough, skip complex math
+            const isNearFairwayCorridor = (worldX >= wpMinX && worldX <= wpMaxX && worldZ >= wpMinZ && worldZ <= wpMaxZ);
+
+            // Floor/fairway share a 1-unit height cache. Sand and shore meshes stay on live samples
+            // so bunker bowls and lake rims keep their denser authored vertex look.
+            const useHeightCache = courseHeightField && (targetMesh === floor || targetMesh === fairway);
+            let calculatedHeight = useHeightCache
+                ? sampleHeightField(courseHeightField, worldX, worldZ)
+                : physics.getGroundHeight(worldX, worldZ);
+
+            let insideWaterZone = false;
+            let closeToWater = false; // Tracks vertices near the lake terrace
+            let shortestDistToWaterEdge = Infinity; // Track water proximity for smooth grass dampening
+
+            waterHazards.forEach(water => {
+                // Bounding-box optimization filter for circular lakes
+                if (!water.userData.isRectangular) {
+                    const maxR = Math.max(water.userData.radiusX || 0, water.userData.radiusZ || 0) || water.userData.radius || 5;
+                    const rLimit = maxR + 2.5;
+                    if (Math.abs(worldX - water.position.x) > rLimit || Math.abs(worldZ - water.position.z) > rLimit) return;
+                }
+
+                if (water.userData && water.userData.isRectangular) {
+                    const oceanMinZ = water.position.z - water.userData.l / 2;
+                    const oceanMaxZ = water.position.z + water.userData.l / 2;
+                    if (worldZ >= oceanMinZ && worldZ <= oceanMaxZ) {
+                        let pathCenter = 0;
+                        if (worldZ >= -125) {
+                            let t = (10 - worldZ) / 135;
+                            pathCenter = THREE.MathUtils.lerp(0, -14.0, t);
+                        } else {
+                            let t = (-125 - worldZ) / 55;
+                            t = Math.min(1.0, t);
+                            pathCenter = THREE.MathUtils.lerp(-14.0, 14.0, t);
+                        }
+                        const cliffEdgeLimit = pathCenter + window.getHole3CliffPadding(worldZ);
+                        const distCliff = Math.abs(worldX - cliffEdgeLimit);
+                        if (distCliff < shortestDistToWaterEdge) shortestDistToWaterEdge = distCliff;
+
+                        if (worldX > cliffEdgeLimit && worldX <= water.position.x + water.userData.w / 2) {
+                            insideWaterZone = true;
+                        }
+                    }
+                } else if (water.userData && water.userData.isPond) {
+                    const dxP = Math.abs(worldX - water.position.x) - (water.userData.w / 2);
+                    const dzP = Math.abs(worldZ - water.position.z) - (water.userData.l / 2);
+                    const distP = Math.hypot(Math.max(0, dxP), Math.max(0, dzP));
+                    if (distP < shortestDistToWaterEdge) shortestDistToWaterEdge = distP;
+
+                    if (worldX >= water.position.x - water.userData.w / 2 - 0.3 && worldX <= water.position.x + water.userData.w / 2 + 0.3 &&
+                        worldZ >= water.position.z - water.userData.l / 2 - 0.3 && worldZ <= water.position.z + water.userData.l / 2 + 0.3) {
+                        insideWaterZone = true;
+                    }
+                } else {
+                    const dxW = worldX - water.position.x;
+                    const dzW = worldZ - water.position.z;
+                    const distW = Math.hypot(dxW, dzW);
+                    const rx = water.userData.radiusX || water.userData.radius || 5;
+                    const rz = water.userData.radiusZ || water.userData.radius || 5;
+                    const wAngle = Math.atan2(dzW, dxW);
+                    const lakeRadius = (rx * rz) / Math.sqrt((rz * Math.cos(wAngle)) ** 2 + (rx * Math.sin(wAngle)) ** 2);
+                    const edgeDist = Math.abs(distW - lakeRadius);
+                    if (edgeDist < shortestDistToWaterEdge) shortestDistToWaterEdge = edgeDist;
+
+                    if (distW < lakeRadius + 0.3) {
+                        insideWaterZone = true;
+                    }
+                }
+            });
+
+            if (shortestDistToWaterEdge < 1.0) {
+                closeToWater = true;
+            }
+            // Scan active sand trap footprint borders using correct userData properties
+            let insideSandZone = false;
+            let activeSandDepth = 0;
+            let shortestDistToBunkerEdge = Infinity; // Track proximity for edge shadow depth
+            let minDistOutsideBunker = Infinity;
+
+            sandTraps.forEach(sand => {
+                if (sand.userData && sand.userData.isCollar) return;
+                // Pre-filter bounding boxes for sand traps to keep calculations extremely fast
+                if (!sand.userData.isPolygon) {
+                    const rLimit = (sand.userData.radius || 5) + 3.5;
+                    if (Math.abs(worldX - sand.position.x) > rLimit || Math.abs(worldZ - sand.position.z) > rLimit) return;
+                } else {
+                    // Precompute and cache polygon hazard bounding box bounds
+                    if (!sand.userData.fastBox) {
+                        let sMinX = Infinity, sMaxX = -Infinity, sMinZ = Infinity, sMaxZ = -Infinity;
+                        sand.userData.points.forEach(p => {
+                            if (p.x < sMinX) sMinX = p.x; if (p.x > sMaxX) sMaxX = p.x;
+                            if (p.z < sMinZ) sMinZ = p.z; if (p.z > sMaxZ) sMaxZ = p.z;
+                        });
+                        sand.userData.fastBox = { minX: sMinX - 3.5, maxX: sMaxX + 3.5, minZ: sMinZ - 3.5, maxZ: sMaxZ + 3.5 };
+                    }
+                    const b = sand.userData.fastBox;
+                    if (worldX < b.minX || worldX > b.maxX || worldZ < b.minZ || worldZ > b.maxZ) return;
+                }
+
+                if (sand.userData && sand.userData.isPolygon) {
+                    // High-performance Point-in-Polygon check to carve visual grass/fairway meshes
+                    const points = sand.userData.points;
+                    let inside = false;
+                    let minEdgeDistSq = Infinity;
+                    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+                        const xi = points[i].x, zi = points[i].z;
+                        const xj = points[j].x, zj = points[j].z;
+                        const intersect = ((zi > worldZ) !== (zj > worldZ))
+                            && (worldX < (xj - xi) * (worldZ - zi) / (zj - zi) + xi);
+                        if (intersect) inside = !inside;
+
+                        // Calculate distance to this polygon line segment
+                        const l2 = (xi - xj) * (xi - xj) + (zi - zj) * (zi - zj) || 0.001;
+                        let t = ((worldX - xi) * (xj - xi) + (worldZ - zi) * (zj - zi)) / l2;
+                        t = Math.max(0, Math.min(1, t));
+                        const projX = xi + t * (xj - xi);
+                        const projZ = zi + t * (zj - zi);
+                        const distSq = (worldX - projX) * (worldX - projX) + (worldZ - projZ) * (worldZ - projZ);
+                        if (distSq < minEdgeDistSq) minEdgeDistSq = distSq;
+                    }
+
+                    const currentEdgeDist = Math.sqrt(minEdgeDistSq);
+                    if (currentEdgeDist < shortestDistToBunkerEdge) shortestDistToBunkerEdge = currentEdgeDist;
+                    const distOut = inside ? -currentEdgeDist : currentEdgeDist;
+                    if (distOut < minDistOutsideBunker) minDistOutsideBunker = distOut;
+
+                    if (inside) {
+                        insideSandZone = true;
+                        const depth = sand.userData.depth || 0.6;
+                        if (depth > activeSandDepth) activeSandDepth = depth;
+                    }
+                } else {
+                    const dxS = worldX - sand.position.x;
+                    const dzS = worldZ - sand.position.z;
+                    const distToSand = Math.hypot(dxS, dzS);
+
+                    const baseSandRadius = (sand.userData && sand.userData.radius ? sand.userData.radius : 5);
+                    const currentEdgeDist = Math.abs(distToSand - baseSandRadius);
+                    if (currentEdgeDist < shortestDistToBunkerEdge) shortestDistToBunkerEdge = currentEdgeDist;
+                    const distOut = distToSand - baseSandRadius;
+                    if (distOut < minDistOutsideBunker) minDistOutsideBunker = distOut;
+
+                    if (distToSand < baseSandRadius) {
+                        insideSandZone = true;
+                        const depth = sand.userData && sand.userData.depth ? sand.userData.depth : 0.6;
+                        if (depth > activeSandDepth) activeSandDepth = depth;
+                    }
+                }
+            });
+
+
+
+
+            // Around Line 829 in src/main.js
+            const gX = worldX - (green ? green.position.x : 0);
+            const gZ = worldZ - greenCenterZ;
+            const distToGreen = Math.sqrt(gX * gX + gZ * gZ);
+            const vertexAngle = Math.atan2(-gZ, gX);
+
+            // Fetch dynamic green boundary metrics for this explicit slice angle
+            const activeR = window.getGreenRadiusAtAngle(vertexAngle, window.activeGreenRadius || 12.0, window.activeGreenShape || 'circle');
+            const fringeOuterR = fringeOuterRadius(activeR);
+            // Soft gradient ramp around the green replaces the harsh cliff cutoff to avoid mesh jaggedness
+            if (distToGreen < activeR) {
+                calculatedHeight -= 0.0;
+            } else if (distToGreen < activeR + 3.5) {
+                const greenT = (distToGreen - activeR) / 3.5;
+                const smoothGreenT = THREE.MathUtils.smoothstep(greenT, 0, 1);
+                calculatedHeight -= THREE.MathUtils.lerp(0.0, 0.0, smoothGreenT);
+            }
+            if (!insideWaterZone) {
+                // If vertex falls out in deep background rough, bypass spline lookup entirely to preserve CPU threads
+                const distanceToPath = isNearFairwayCorridor ? physics.getDistanceToSpline(worldX, worldZ) : 999;
+                let fW = fairwayWidthAt(currentHoleConfig && currentHoleConfig.fairwayMask, worldZ, physics.fairwayWidth);
+
+
+                const relX = worldX - (green ? green.position.x : 0);
+                const relZ = worldZ - greenCenterZ;
+                const distToGreenCenter = Math.sqrt(relX * relX + relZ * relZ);
+
+                const approachDot = (physics.approachDirX !== undefined) ? (relX * physics.approachDirX + relZ * physics.approachDirZ) : -999;
+
+                const activeRadius = window.getGreenRadiusAtAngle(vertexAngle, window.activeGreenRadius || 12.0, window.activeGreenShape || 'circle');
+                const fringeOuterR = fringeOuterRadius(activeRadius);
+                const apronMask = currentHoleConfig && currentHoleConfig.fairwayMask;
+                const keepFullWidth = !apronMask || (apronMask.meetGreen !== false && !apronMask.islandGreenSink);
+                if (!keepFullWidth && !skipApronTaper(apronMask)) {
+                    const apronEnd = -activeRadius;
+                    if (approachDot > 0) {
+                        fW = 0;
+                    } else if (approachDot > apronEnd) {
+                        const tApron = THREE.MathUtils.clamp((approachDot - apronEnd) / Math.max(0.001, -apronEnd), 0, 1);
+                        fW = THREE.MathUtils.lerp(physics.fairwayWidth, 0, tApron);
+                    }
+                }
+
+                const fWEdge = fW + 3.5;
+
+                const pastFairwayDist = approachDot + (distToGreenCenter - activeRadius) * 0.5;
+                const isPastFairway = (distToGreenCenter < activeRadius) || (pastFairwayDist > 0);
+
+                // Smoothly transition fairway cut only once past the green's equator
+                // Widen the allowed corridor near water hazards so the fairway reaches the shoreline
+                // instead of tapering off early and leaving a jagged gap between fairway and water
+                const waterWidening = 0;
+                const lateralExcess = Math.max(0, distanceToPath - fW - waterWidening);
+                const forwardExcess = (distToGreenCenter >= fringeOuterR && pastFairwayDist > 0) ? pastFairwayDist : 0;
+                const fairwayExcess = Math.max(lateralExcess, forwardExcess);
+
+                let floorHeight = calculatedHeight;
+
+
+
+                // Render the rough floor geometry
+                if (targetMesh === floor) {
+                    calculatedHeight = floorHeight;
+
+                    const islandSink = islandGreenSink(currentHoleConfig && currentHoleConfig.fairwayMask);
+                    if (islandSink && distToGreenCenter < fringeOuterR + islandSink) {
+                        calculatedHeight -= islandSink;
+                    } else if (distToGreenCenter < fringeOuterR) {
+                        const tUnder = THREE.MathUtils.clamp((fringeOuterR - distToGreenCenter) / FRINGE_WIDTH_UNITS, 0, 1);
+                        const smoothUnder = tUnder * tUnder * (3 - 2 * tUnder);
+                        calculatedHeight -= smoothUnder * 0.18;
+                    }
+
+                }
+
+
+                if (targetMesh === fairway) {
+                    // Dynamically curve mow lines along the fairway centerline path
+                    if (uvAttr && physics && physics.fairwayPoints && physics.fairwayPoints.length > 1) {
+                        const points = physics.fairwayPoints;
+                        let minDistSq = Infinity;
+                        let closestIdx = 0;
+                        const step = 4;
+                        for (let j = 0; j < points.length; j += step) {
+                            const pt = points[j];
+                            const dSq = (worldX - pt.x) * (worldX - pt.x) + (worldZ - pt.z) * (worldZ - pt.z);
+                            if (dSq < minDistSq) {
+                                minDistSq = dSq;
+                                closestIdx = j;
+                            }
+                        }
+                        const p = points[closestIdx];
+                        const pNext = points[Math.min(points.length - 1, closestIdx + 2)];
+                        const pPrev = points[Math.max(0, closestIdx - 2)];
+                        let tanX = pNext.x - pPrev.x;
+                        let tanZ = pNext.z - pPrev.z;
+                        const tanLen = Math.sqrt(tanX * tanX + tanZ * tanZ) || 1;
+                        const perpX = -tanZ / tanLen;
+                        const perpZ = tanX / tanLen;
+                        const signedDist = (worldX - p.x) * perpX + (worldZ - p.z) * perpZ;
+                        uvAttr.setX(i, signedDist / 5.5);
+                    }
+                    const isCustomHole = currentHoleConfig && currentHoleConfig.waypoints;
+                    const activeR = window.getGreenRadiusAtAngle(vertexAngle, window.activeGreenRadius || 12.0, window.activeGreenShape || 'circle');
+                    const fringeR = fringeOuterRadius(activeR);
+                    const hiddenFairwayH = floorHeight - 0.10;
+
+                    // Boundary checks for fairway corridor
+                    const isOutsideFairwayBounds = isFairwayHidden(
+                        currentHoleConfig && currentHoleConfig.fairwayMask,
+                        worldX,
+                        worldZ,
+                        isCustomHole
+                    ); if (isOutsideFairwayBounds) {
+                        calculatedHeight = hiddenFairwayH;
+                    } else if (distToGreenCenter < fringeR) {
+                        const mask = currentHoleConfig && currentHoleConfig.fairwayMask;
+                        const meetsGreen = !mask || (mask.meetGreen !== false && !mask.islandGreenSink);
+                        const buriedH = floorHeight - 0.45;
+                        let meetH = floorHeight;
+                        const tTuckFringe = Math.max(0, Math.min(1, (fringeR - distToGreenCenter) / FRINGE_WIDTH_UNITS));
+                        const smoothFringeTuck = tTuckFringe * tTuckFringe * (3 - 2 * tTuckFringe);
+                        if (distToGreenCenter < activeR) {
+                            const tTuck = Math.max(0, Math.min(1, (activeR - distToGreenCenter) / 1.0));
+                            const smoothTuck = tTuck * tTuck * (3 - 2 * tTuck);
+                            meetH = THREE.MathUtils.lerp(floorHeight, buriedH, smoothTuck);
+                        } else if (!meetsGreen || approachDot > 0) {
+                            meetH = THREE.MathUtils.lerp(floorHeight, buriedH, smoothFringeTuck);
+                        }
+                        const corridorExcess = Math.max(0, distanceToPath - fW);
+                        const edgeSoft = meetsGreen ? 2.5 : 1.0;
+                        const tOut = THREE.MathUtils.clamp(corridorExcess / edgeSoft, 0, 1);
+                        const smoothOut = tOut * tOut * (3 - 2 * tOut);
+                        calculatedHeight = THREE.MathUtils.lerp(meetH, buriedH, smoothOut);
+                    } else if (approachDot > 0) {
+                        calculatedHeight = hiddenFairwayH;
+                    } else {
+                        const tEdge = THREE.MathUtils.clamp(fairwayExcess / 4.5, 0, 1);
+                        const smoothEdge = THREE.MathUtils.smoothstep(tEdge, 0, 1);
+                        calculatedHeight = THREE.MathUtils.lerp(floorHeight, hiddenFairwayH, smoothEdge);
+                    }
+
+                    if (buryFairwayInSand(currentHoleConfig && currentHoleConfig.fairwayMask)) {
+                        if (insideSandZone) calculatedHeight = hiddenFairwayH;
+                    }
+
+
+                }
+
+                // Smoothly lower fairway/rough toward the water's buried depth as the shoreline gets close, avoiding a hard cliff at the water's edge
+                if ((targetMesh === floor || targetMesh === fairway) && shortestDistToWaterEdge < 3.0) {
+                    const tShore = THREE.MathUtils.clamp((3.0 - shortestDistToWaterEdge) / 3.0, 0, 1);
+                    const smoothShore = tShore * tShore * (3 - 2 * tShore);
+                    calculatedHeight = THREE.MathUtils.lerp(calculatedHeight, calculatedHeight - 0.2, smoothShore);
+                }
+            } else {
+                // Pull grass meshes underground inside water lines to prevent clipping at the banks
+                if (targetMesh === floor || targetMesh === fairway) {
+                    calculatedHeight -= 1.5;
+                }
+            } // This bracket ends the insideWaterZone check clean
+
+            // NEW: If deforming a sand trap mesh itself, add a tiny positive offset cushion to prevent z-fighting clips
+            if (sandTraps.includes(targetMesh)) {
+                calculatedHeight += targetMesh.userData && targetMesh.userData.isCollar ? 0.035 : 0.02;
+            } else if (waterShores.includes(targetMesh) && targetMesh.geometry.type === 'RingGeometry') {
+                // Surgically offset the dirt border ring locally relative to its high/low lake position
+                calculatedHeight += (0.022 - targetMesh.position.y);
+            }
+
+            // Calculate real-time drop shadows from obstacles onto the main ground textures
+            let shadowMultiplier = 1.0; // Moved up here to initialize before use!
+
+            // Apply high-contrast ambient occlusion to mimic deep overhanging sod bunker lips
+            if (sandTraps.includes(targetMesh)) {
+                // Darken the sand mesh as it climbs up the banks toward the grass edge
+                if (shortestDistToBunkerEdge < 2.5) {
+                    const tShadow = 1.0 - (shortestDistToBunkerEdge / 2.5);
+                    shadowMultiplier *= THREE.MathUtils.lerp(1.0, 0.35, tShadow * tShadow);
+                }
+            } else if (!insideSandZone && shortestDistToBunkerEdge < 0.8) {
+                // Darken the actual turf edge right along the rim drop-off for a crisp border line
+                const tTurfShadow = 1.0 - (shortestDistToBunkerEdge / 0.8);
+                shadowMultiplier *= THREE.MathUtils.lerp(1.0, 0.65, tTurfShadow);
+            }
+            if (physics && physics.obstacles) {
+                physics.obstacles.forEach(obs => {
+                    const dx = worldX - obs.x;
+                    const dz = worldZ - obs.z;
+                    const dist = Math.sqrt(dx * dx + dz * dz);
+                    const shadowRadius = obs.type === 'tree' ? obs.foliageRadius * 0.85 : obs.radius * 1.35;
+
+                    if (dist < shadowRadius) {
+                        const t = dist / shadowRadius;
+                        const factor = t * t * (3 - 2 * t); // Smoothstep curve decay
+                        const localShadow = THREE.MathUtils.lerp(0.48, 1.0, factor); // 48% ambient darkness under foliage center
+                        if (localShadow < shadowMultiplier) {
+                            shadowMultiplier = localShadow;
+                        }
+                    }
+                });
+            }
+            if (waterShores.includes(targetMesh) && targetMesh.geometry.type === 'RingGeometry') {
+                colorAttr.setXYZ(i, colorAttr.getX(i) * shadowMultiplier, colorAttr.getY(i) * shadowMultiplier, colorAttr.getZ(i) * shadowMultiplier);
+            } else {
+                colorAttr.setXYZ(i, shadowMultiplier, shadowMultiplier, shadowMultiplier);
+            }
+            posAttr.setZ(i, calculatedHeight);
+        }
+
+        // Notify the GPU to refresh the coordinates and re-render lighting highlights
+        posAttr.needsUpdate = true;
+        if (colorAttr) colorAttr.needsUpdate = true;
+        if (targetMesh === fairway && uvAttr) uvAttr.needsUpdate = true;
+        targetMesh.geometry.computeVertexNormals();
+    };
 
     // Run deforming treatments over the putting surface. greenGrid stays hidden — skip its ~2k height samples.
     deformVisualGreenMesh(green);
@@ -2122,16 +2747,65 @@ const deformCourseMesh = (targetMesh, useScale = false) => {
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xdddddd, roughness: 0.5 });
     const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b0000, roughness: 0.5 });
 
-   // Legacy random scenery loop disabled; customTrees and AdjacentHoles handle placement.
-    if (!currentHoleConfig) {
-        for (let i = 0; i < 65; i++) {
-            const x = (Math.random() - 0.5) * 220;
-            const z = 15 - Math.random() * (25 + Math.abs(holePosition.z));
-            if (physics && physics.getDistanceToSpline(x, z) < (physics.fairwayWidth + 4.5)) continue;
-            const distToGreenCenter = Math.hypot(x - holePosition.x, z - holePosition.z);
-            if (distToGreenCenter < 16.0) continue;
+    // Generate 35 pieces of random scenery scattered along the edges
+    for (let i = 0; i < 65; i++) { // Modify this line: increased count to account for skips
+        if (currentHoleNumber === 1 || currentHoleNumber === 2 || currentHoleNumber === 3 || (currentHoleConfig && currentHoleConfig.customTrees)) continue; // Skips random background trees/houses for Holes 1, 2 & 3
+
+        const x = isHouse ? ((Math.random() > 0.5 ? 1 : -1) * (102 + Math.random() * 13)) : ((Math.random() - 0.5) * 220);
+        const z = 15 - Math.random() * (25 + Math.abs(holePosition.z));
+
+        // FIXED: Replaced the hardcoded 18.0 with a dynamic check relative to fairway width and transition zones
+        if (physics && physics.getDistanceToSpline(x, z) < (physics.fairwayWidth + 4.5)) {
+            continue;
+        }
+
+        // Prevent background scenery from spawning on or overlapping the putting green
+        const distToGreenCenter = Math.sqrt((x - holePosition.x) * (x - holePosition.x) + (z - holePosition.z) * (z - holePosition.z));
+        if (distToGreenCenter < 16.0) {
+            continue;
+        }
+
+        // Prevent background scenery from spawning inside water hazards (+1.5 unit buffer padding)
+        let insideWater = waterHazards.some(waterMesh => {
+            let dxW = x - waterMesh.position.x;
+            let dzW = z - waterMesh.position.z;
+            let waterRadius = waterMesh.userData ? (Math.max(waterMesh.userData.radiusX || 0, waterMesh.userData.radiusZ || 0) || waterMesh.userData.radius || 5) : 5; return Math.sqrt(dxW * dxW + dzW * dzW) < (waterRadius + 1.5);
+        });
+        if (insideWater) continue;
+
+        // Prevent background scenery from spawning inside sand traps (+1.5 unit buffer padding)
+        let insideSand = sandTraps.some(sandMesh => {
+            let dxS = x - sandMesh.position.x;
+            let dzS = z - sandMesh.position.z;
+            let sandRadius = sandMesh.userData && sandMesh.userData.radius ? sandMesh.userData.radius : 5;
+            return Math.sqrt(dxS * dxS + dzS * dzS) < (sandRadius + 1.5);
+        });
+        if (insideSand) continue;
+
+        const sceneryGroup = new THREE.Group(); // Keep this line
+        const courseHeight = physics.getGroundHeight(x, z); // Keep this line
+        sceneryGroup.position.set(x, courseHeight, z);
+
+        if (!isHouse) {
+            sceneryGroup.userData = { type: 'tree' };
+            // BUILD A PROCEDURAL TREE
+            const treeGroundY = physics.getGroundHeight(treeX, treeZ);
+            // Sink trunk cylinder 0.35 units deeper into terrain so downhill base never floats
+            trunkMesh.position.set(treeX, treeGroundY - 0.35 + (trunkHeight / 2), treeZ);
+            foliageGroup.position.set(treeX, treeGroundY - 0.35 + trunkHeight, treeZ);
+
+            // BUILD A PROCEDURAL BUSH
+            const bushGroundY = physics.getGroundHeight(bushX, bushZ);
+            // Sink bush center 0.25 units into grass to nest foliage spheres flush to slope
+            bushGroup.position.set(bushX, bushGroundY - 0.25, bushZ);
+
+            // BUILD A PROCEDURAL HOUSE / BUILDING
+            const houseGroundY = physics.getGroundHeight(houseX, houseZ);
+            // Embed foundation box 0.40 units deep so low-side foundation stays grounded
+            houseMesh.position.set(houseX, houseGroundY - 0.40 + (houseHeight / 2), houseZ);
         }
     }
+
     // --- NEW: GENERATE INTERACTIVE FAIRYWAY & ROUGH OBSTACLES ---
     if (physics) physics.obstacles = [];
 
@@ -2338,9 +3012,16 @@ const deformCourseMesh = (targetMesh, useScale = false) => {
             obstacleAttempts = 275;
         }
 
-       // Strictly target dogleg waypoints to protect authored layouts
-        if (currentHoleConfig && currentHoleConfig.waypoints && currentHoleConfig.waypoints.length > 2) {
-            obstacleAttempts = Math.max(obstacleAttempts, 450);
+        if (currentHoleNumber === 2) obstacleAttempts = 320;
+        if (currentHoleNumber === 3) obstacleAttempts = 0;
+        if (currentHoleNumber === 1) obstacleAttempts = 90;
+
+        // Strictly target random doglegs (Holes 4 and up) to protect your manual configurations
+        if (currentHoleNumber >= 4 && currentHoleConfig && currentHoleConfig.waypoints && currentHoleConfig.waypoints.length > 2) { // Add this line
+            obstacleAttempts = Math.max(obstacleAttempts, 450);                                 // Add this line
+        }
+        if (currentHoleConfig && currentHoleConfig.customTrees) {
+            obstacleAttempts = currentHoleConfig.customTrees.length;
         }
 
         for (let i = 0; i < obstacleAttempts; i++) { // Modify this line: replaced 45 with dynamic attempts counter
@@ -2705,14 +3386,63 @@ const deformCourseMesh = (targetMesh, useScale = false) => {
                 shadowCore.scale.set(1, 0.8, 1); // Flatten slightly to match base dimensions
                 bushGroup.add(shadowCore);
 
-            // --- START EDIT: Single-mesh bush crown (keeps bush position & collision radius) ---
-                const crownMat = new THREE.MeshStandardMaterial({ color: 0x236b23, roughness: 0.8 });
-                const crownGeo = new THREE.DodecahedronGeometry(randomBushRad * 0.85, 1);
-                const crownMesh = new THREE.Mesh(crownGeo, crownMat);
-                crownMesh.position.y = randomBushRad * 0.55;
-                crownMesh.scale.set(1.15, 0.75, 1.15);
-                bushGroup.add(crownMesh);
-                // --- END EDIT: Single-mesh bush crown ---
+                // 3. CARTVECT ILLUSTRATED LEAF LAYER: Layout flat oval card plates facing outward
+                const foliageColors = [
+                    0x144414, // Tier 0: Deep shadow backdrop green
+                    0x1e5c1e, // Tier 1: Rich vector foliage mid-tone
+                    0x2c821a, // Tier 2: Bright accent leaf blade green
+                    0x5cb814  // Tier 3: Chartreuse sun highlight green
+                ];
+
+                // Dynamically scale leaf count by the overall random asset radius to protect performance
+                const leafCount = Math.floor(45 + (randomBushRad * 45));
+                // Standard circle mesh shape that we will squash and stretch into an organic leaf profile
+                const leafGeo = new THREE.CircleGeometry(randomBushRad * 0.22, 6);
+
+                for (let l = 0; l < leafCount; l++) {
+                    // Mathematically distribute coordinates evenly across a upper hemisphere shell
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos(Math.random() * 0.88); // Prioritizes standard outward/upward facings
+
+                    const surfaceDist = randomBushRad * (0.82 + Math.random() * 0.24);
+                    const pX = Math.sin(phi) * Math.cos(theta) * surfaceDist;
+                    const pZ = Math.sin(phi) * Math.sin(theta) * surfaceDist;
+                    const pY = Math.cos(phi) * surfaceDist * 0.85 + (randomBushRad * 0.12);
+
+                    const normalizedHeight = pY / (randomBushRad * 1.1);
+                    let colorIdx = 1;
+
+                    if (normalizedHeight > 0.74) {
+                        colorIdx = Math.random() > 0.4 ? 3 : 2; // Bright highlights on crown clusters
+                    } else if (normalizedHeight < 0.38) {
+                        colorIdx = 0; // Drop low hidden base foliage to shadow tier
+                    } else {
+                        colorIdx = Math.random() > 0.5 ? 2 : 1; // Blend middle body leaves
+                    }
+
+                    const leafMat = new THREE.MeshStandardMaterial({
+                        color: foliageColors[colorIdx],
+                        roughness: 0.65,
+                        side: THREE.DoubleSide // Essential to allow two-way visibility during target rotations
+                    });
+
+                    const leafMesh = new THREE.Mesh(leafGeo, leafMat);
+                    leafMesh.position.set(pX, pY, pZ);
+
+                    // Point the leaf face directly away from the root center core
+                    leafMesh.lookAt(new THREE.Vector3(pX * 2, pY + 0.15, pZ * 2));
+                    // Add a micro random spin twist to avoid computerized patterns
+                    leafMesh.rotation.z += (Math.random() - 0.5) * 0.6;
+
+                    // squash width and extend height to sculpt an illustrated leaf blade contour shape
+                    leafMesh.scale.set(
+                        0.65 + Math.random() * 0.25,
+                        1.35 + Math.random() * 0.35,
+                        1.0
+                    );
+
+                    bushGroup.add(leafMesh);
+                }
 
                 sceneryGroup.add(bushGroup);
 
@@ -3032,7 +3762,7 @@ function animate() {
         const inBunker = physics && physics.isBallInSand();
         const inRough = physics && physics.currentSurface === 'Rough';
         // Within 20 yards, this button becomes a Bump & Run toggle instead of Backspin
-       const isChipRange = input.getDistance ? input.getDistance() <= 30 : false;
+        const isChipRange = input.getDistance ? input.getDistance() <= 20 : false;
         if (!isChipRange && isBumpOn) {
             isBumpOn = false;
             window.isBumpOn = false;
@@ -3112,22 +3842,22 @@ function animate() {
 
                 setTimeout(() => {
                     ball.visible = true;
-                   window.showPenaltyNotice("One stroke penalty! 🍃 Your ball got stuck in a bush.", () => {
-                        ball.position.x = physics.bushResetX;
-                        ball.position.z = physics.bushResetZ;
-                        ball.position.y = physics.getGroundHeight(ball.position.x, ball.position.z) + 0.25;
-                        ball.visible = true;
+                    alert("One stroke penalty! 🍃 Your ball got stuck in a bush.");
 
-                        const dirX = holePosition.x - ball.position.x;
-                        const dirZ = holePosition.z - ball.position.z;
-                        const length = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
-                        const backX = -(dirX / length) * 7.5;
-                        const backZ = -(dirZ / length) * 7.5;
-                        cameraTargetPos.set(ball.position.x + backX, ball.position.y + 1.8, ball.position.z + backZ);
-                        cameraLookAt.set(ball.position.x + (dirX / length) * 12.0, ball.position.y, ball.position.z + (dirZ / length) * 12.0);
+                    ball.position.x = physics.bushResetX;
+                    ball.position.z = physics.bushResetZ;
+                    ball.position.y = physics.getGroundHeight(ball.position.x, ball.position.z) + 0.25;
+                    ball.visible = true;
 
-                        updateDistanceDisplay();
-                    });
+                    const dirX = holePosition.x - ball.position.x;
+                    const dirZ = holePosition.z - ball.position.z;
+                    const length = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
+                    const backX = -(dirX / length) * 7.5;
+                    const backZ = -(dirZ / length) * 7.5;
+                    cameraTargetPos.set(ball.position.x + backX, ball.position.y + 1.8, ball.position.z + backZ);
+                    cameraLookAt.set(ball.position.x + (dirX / length) * 12.0, ball.position.y, ball.position.z + (dirZ / length) * 12.0);
+
+                    updateDistanceDisplay();
                 }, 30);
             }
         }
@@ -3183,43 +3913,43 @@ function animate() {
         document.getElementById('strokeText').innerText = strokeCount;
 
         setTimeout(() => {
-           window.showPenaltyNotice(`Out of Bounds! 🏳️ One stroke penalty. Dropping back where you last hit.`, () => {
-                ball.position.x = window.shotStartX !== undefined ? window.shotStartX : 0;
-                ball.position.z = window.shotStartZ !== undefined ? window.shotStartZ : 10;
-                const ballRadius = 0.25 * ball.scale.x;
-                const terrainH = physics.getGroundHeight(ball.position.x, ball.position.z);
-                let obRestY = terrainH + ballRadius;
+            alert(`Out of Bounds! 🏳️ One stroke penalty. Dropping back where you last hit.`);
 
-                if (physics.currentSurface === 'Sand Trap' || physics.isBallInSand()) {
-                    obRestY = terrainH + 0.02 + ballRadius - 0.025;
-                } else if (physics.currentSurface === 'Rough') {
+            ball.position.x = window.shotStartX !== undefined ? window.shotStartX : 0;
+            ball.position.z = window.shotStartZ !== undefined ? window.shotStartZ : 10;
+            const ballRadius = 0.25 * ball.scale.x;
+            const terrainH = physics.getGroundHeight(ball.position.x, ball.position.z);
+            let obRestY = terrainH + ballRadius;
 
+            if (physics.currentSurface === 'Sand Trap' || physics.isBallInSand()) {
+                obRestY = terrainH + 0.02 + ballRadius - 0.025;
+            } else if (physics.currentSurface === 'Rough') {
+
+            }
+            ball.position.y = obRestY;
+            ball.visible = true;
+
+            if (teeBox && window.shotStartZ !== undefined && window.shotStartZ > 5.0) {
+                teeBox.visible = true;
+                if (golfTee) {
+                    golfTee.position.set(ball.position.x, physics.getGroundHeight(ball.position.x, ball.position.z) + 0.131, ball.position.z);
+                    golfTee.visible = true;
                 }
-                ball.position.y = obRestY;
-                ball.visible = true;
+            }
 
-                if (teeBox && window.shotStartZ !== undefined && window.shotStartZ > 5.0) {
-                    teeBox.visible = true;
-                    if (golfTee) {
-                        golfTee.position.set(ball.position.x, physics.getGroundHeight(ball.position.x, ball.position.z) + 0.131, ball.position.z);
-                        golfTee.visible = true;
-                    }
-                }
+            // Re-align the camera safely behind the ball looking toward the hole cup
+            const dirX = holePosition.x - ball.position.x;
+            const dirZ = holePosition.z - ball.position.z;
+            const length = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
+            const backX = -(dirX / length) * 7.5;
+            const backZ = -(dirZ / length) * 7.5;
+            cameraTargetPos.set(ball.position.x + backX, ball.position.y + 1.8, ball.position.z + backZ);
+            cameraLookAt.set(ball.position.x + (dirX / length) * 12.0, ball.position.y, ball.position.z + (dirZ / length) * 12.0);
 
-                // Re-align the camera safely behind the ball looking toward the hole cup
-                const dirX = holePosition.x - ball.position.x;
-                const dirZ = holePosition.z - ball.position.z;
-                const length = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
-                const backX = -(dirX / length) * 7.5;
-                const backZ = -(dirZ / length) * 7.5;
-                cameraTargetPos.set(ball.position.x + backX, ball.position.y + 1.8, ball.position.z + backZ);
-                cameraLookAt.set(ball.position.x + (dirX / length) * 12.0, ball.position.y, ball.position.z + (dirZ / length) * 12.0);
-
-                // Re-verify the stroke UI display text is forced visible after the notice closes
-                document.getElementById('strokeText').innerText = strokeCount;
-                updateDistanceDisplay();
-                isOutOfBoundsResetting = false;
-            });
+            // Re-verify the stroke UI display text is forced visible after the alert closes
+            document.getElementById('strokeText').innerText = strokeCount;
+            updateDistanceDisplay();
+            isOutOfBoundsResetting = false;
         }, 30);
         return;
     }
@@ -3237,19 +3967,17 @@ function animate() {
         document.getElementById('strokeText').innerText = strokeCount;
 
         setTimeout(() => {
-                window.showPenaltyNotice(`Water Hazard! 🌊 One stroke penalty. Dropping back where you last hit.`, () => { // Modify this line: swapped the blocking alert() for the non-blocking notice so the splash sound keeps playing
+            window.showPenaltyNotice(`Water Hazard! 🌊 One stroke penalty. Dropping back where you last hit.`, () => { // Modify this line: swapped the blocking alert() for the non-blocking notice so the splash sound keeps playing
                 ball.position.x = window.shotStartX !== undefined ? window.shotStartX : 0;
                 ball.position.z = window.shotStartZ !== undefined ? window.shotStartZ : 10;
-                const dropScale = ballTargetScale || ball.scale.x;
-                const ballRadius = 0.25 * dropScale;
+                const ballRadius = 0.25 * ball.scale.x;
                 const terrainH = physics.getGroundHeight(ball.position.x, ball.position.z);
-                let waterRestY = physics.ballRestY(terrainH, ballRadius);
+                let waterRestY = terrainH + ballRadius;
 
-                if (physics.currentSurface === 'Rough') {
-                    waterRestY += 0.05;
-                }
-                if (teeBox && window.shotStartZ !== undefined && window.shotStartZ > 5.0) {
-                    waterRestY = terrainH + ballRadius + 0.12;
+                if (physics.currentSurface === 'Sand Trap' || physics.isBallInSand()) {
+                    waterRestY = terrainH + 0.02 + ballRadius - 0.025;
+                } else if (physics.currentSurface === 'Rough') {
+
                 }
                 ball.position.y = waterRestY;
                 ball.visible = true;
@@ -3272,10 +4000,8 @@ function animate() {
                 cameraTargetPos.set(ball.position.x + backX, ball.position.y + 1.8, ball.position.z + backZ); // Add this line
                 cameraLookAt.set(ball.position.x + (dirX / length) * 12.0, ball.position.y, ball.position.z + (dirZ / length) * 12.0); // Add this line
 
-            updateDistanceDisplay(); // Add this line
-                camera.position.copy(cameraTargetPos);
-                currentLookAt.copy(cameraLookAt);
-            });  // Add this line: closes the showPenaltyNotice callback
+                updateDistanceDisplay(); // Add this line
+            }); // Add this line: closes the showPenaltyNotice callback
         }, 1000); // Add this line
         return;
     }
@@ -3557,7 +4283,8 @@ function animate() {
             if (teeBox && teeBox.visible) {
                 window.shotStartScale = isCurrentMobile ? 0.55 : 0.55;
             } else if (launchedFromGreenSurface) {
-                window.shotStartScale = getPuttingAddressBallScale();
+                // MODIFIED: Changed from 0.30 to 0.22 to match your smaller ball profile at launch
+                window.shotStartScale = getPuttingAddressBallScale(); window.shotStartScale = 0.22;
             } else {
                 // FIXED: Factor in the exact proximity factor active at address so the ball launches at its true rendered size
                 const addressCamDist = camera.position.distanceTo(ball.position);
@@ -3603,7 +4330,7 @@ function animate() {
         const currentActiveClub = input ? input.getClubInfo() : null;
         const isPuttingStroke = currentActiveClub && currentActiveClub.name === 'Putter';
         const activeLaunchScale = window.shotStartScale !== undefined ? window.shotStartScale : 0.70;
-       if (isPuttingStroke) {
+        if (isPuttingStroke || activeLaunchScale === 0.30) {
             ballTargetScale = getPuttingAddressBallScale();
         } else if (!isLongShot) {
             // FIXED: For short shots where the camera is stationary, lock code scale to launch size
@@ -3638,10 +4365,8 @@ function animate() {
 
         } else if (!isOverheadActive) { }
     } else {
-     if (wasMoving) {
+        if (wasMoving) {
             wasMoving = false;
-            window.wasStruckFromTee = false;
-            if (teeBox) teeBox.visible = false;
             shotStoppedTime = performance.now();
             tracerPoints = []; // Add this line: Empties the line point rendering path history array
             if (ballTracer) ballTracer.geometry.setFromPoints([]); // Add this line: Erases the path geometry line visually from screen
@@ -3668,13 +4393,20 @@ function animate() {
         const holeHudYards = getChipAdjustedYards(Math.sqrt(dxHole * dxHole + dzHole * dzHole));
         const closeToClub = !onGreen && holeHudYards <= 25;
 
-        if (onGreen) {
+       const { portraitRatio } = getViewportFraming();
+        const scaleFactor = Math.pow(portraitRatio, 0.35);
+        // Keep tee ball size as-is; scale the rest of the hole down to match the club in image_46101d.jpg.
+        if (teeBox && teeBox.visible) {
+            ballTargetScale = isMobile ? 0.35 : 0.35;
+        } else if (onGreen) {
             ballTargetScale = (currentClub && currentClub.name === 'Putter')
                 ? getPuttingAddressBallScale()
-                : (isMobile ? 0.16 : 0.14);
+                : 0.14
+                 * scaleFactor;
+        } else if (isChippingClose && !isSand) {
+            ballTargetScale = 0.14 * scaleFactor;
         } else {
-            const addrDist = cameraTargetPos.distanceTo(ball.position);
-            ballTargetScale = getFieldBallScale(addrDist, isSand);
+            ballTargetScale = (isSand ? 0.26 : 0.27) * scaleFactor;
         }
 
         const camDist = onGreen ? 2.5 : (isSand ? 3.2 : (closeToClub ? 1.6 : (isChippingClose ? 2.6 : 4.8))); const camHeight = onGreen ? 1.0 : (isSand ? 1.8 : (isChippingClose ? 1.05 : 1.8));
@@ -4110,9 +4842,16 @@ function animate() {
     // UNIFIED CHIPPING PROXIMITY FACTOR: Removed the binary '!physics.isMoving' gate restriction entirely. 
     // This stops chips and pitches from instantly expanding on frame one of a launch, allowing the 3D camera 
     // to smoothly scale the size vector down as the ball leaves your close address perspective view.
-   if (!isCamOnGreen && !physics.isMoving && !isSinking) {
-        const addrDist = cameraTargetPos.distanceTo(ball.position);
-        finalBallTargetScale = getFieldBallScale(addrDist, physics && physics.isBallInSand());
+    const cameraDistanceToBall = !physics.isMoving ? cameraTargetPos.distanceTo(ball.position) : camera.position.distanceTo(ball.position);
+    if (cameraDistanceToBall < 9.5 && !isCamOnGreen) {
+        const dxH = holePosition.x - ball.position.x;
+        const dzH = holePosition.z - ball.position.z;
+        const yardsToPin = Math.sqrt(dxH * dxH + dzH * dzH) * 2.76923;
+        const isBallInBunker = physics && physics.isBallInSand();
+
+        const chipScaleFloor = isBallInBunker ? 0.15 : (yardsToPin < 25.0 ? 0.55 : 0.55);
+        const proximityFactor = THREE.MathUtils.clamp(cameraDistanceToBall / 9.5, chipScaleFloor, 1.0);
+        finalBallTargetScale *= proximityFactor;
     }
 
     // Apply continuous interpolation glide to eliminate calculation artifacts completely
@@ -4126,10 +4865,20 @@ function animate() {
         // LINE ABOVE:
         const ballRadius = 0.25 * currentScale;
 
-      let surfaceHeight = physics.ballRestY(terrainH, ballRadius);
-if (teeBox && teeBox.visible) {
-    surfaceHeight = terrainH + ballRadius + 0.12; // Elevated cleanly on top of the plastic tee peg
-}
+        let surfaceHeight = terrainH + (0.5 * ball.scale.x);
+
+        if (teeBox && teeBox.visible) {
+            surfaceHeight = terrainH + ballRadius + 0.12; // Elevated cleanly on top of the plastic tee peg
+        } else if (physics.isBallInSand()) {
+            // Embed the ball slightly into the sand grain plane (35% ball radius drop) for a natural lie
+            const trueFloorH = physics.getGroundHeight(bX, bZ);
+            surfaceHeight = trueFloorH + ballRadius - (ballRadius * 0.15);
+        } else if (physics.isBallInSandCollar && physics.isBallInSandCollar(0.7)) {
+            // Sits cleanly on top of the collar mesh (+0.035) with a slight rough nestle
+            surfaceHeight = terrainH + 0.035 + ballRadius - (ballRadius * 0.15);
+        } else if (physics.currentSurface === 'Rough') {
+            surfaceHeight = terrainH + (0.5 * currentScale) + 0.04;
+        }
 
         ball.position.y = surfaceHeight;
     }
@@ -4157,9 +4906,11 @@ if (teeBox && teeBox.visible) {
                 const ballBottomPercent = (tempProj.y * 0.5 + 0.5) * 100;
                 const ballOnScreen = tempProj.z > -1 && tempProj.z < 1 && Math.abs(tempProj.x) < 1.15;
                 let dynamicBottom = ballOnScreen ? (ballBottomPercent - 2.0) : 12;
-                
-    const isMobileClubHeight = window.innerWidth <= 768 || window.innerWidth / window.innerHeight < 1;
-                dynamicBottom = THREE.MathUtils.clamp(dynamicBottom, isMobileClubHeight ? 18 : 8, 36);
+                dynamicBottom = THREE.MathUtils.clamp(dynamicBottom, 8, 36);
+
+
+
+
 
                 // Position is now locked at the bottom center via style.css
 
@@ -4181,7 +4932,7 @@ if (teeBox && teeBox.visible) {
                 const ballOnGreen = stanceDist < stanceActiveR;
                 // Delete the old static putterBaseBottom line from here
 
-              const putterCenteredLeft = isMobileClubHeight ? 'calc(50% - 82px)' : 'calc(50% - 77.5px)';
+                const putterCenteredLeft = 'calc(50% - 77.5px)';
                 const aimClass = input.isAimMode ? ' aim-mode' : '';
 
                 // Capture if the tutorial is currently highlighting the club before overwriting
@@ -4191,34 +4942,27 @@ if (teeBox && teeBox.visible) {
                 const isOffTeeBox = teeBox && !teeBox.visible;
                 const surfaceClass = isOffTeeBox ? ' fairway-rough-lie' : '';
 
-                if (isMobileClubHeight && clubTypeClass === 'iron' && isOffTeeBox) {
-                    dynamicBottom = Math.max(dynamicBottom, 18) - 1.3;
-                } else if (clubTypeClass === 'iron' && isOffTeeBox) {
-                    dynamicBottom -= 0.3;
-                }
-
- if (input.state === 'IDLE') {
+                if (input.state === 'IDLE') {
                     clubSwipeElement.className = `idle-stance ${clubTypeClass} ${clubNameClass}${aimClass}${tutorialHighlight}${surfaceClass}`;
 
-                    clubSwipeElement.style.setProperty('bottom', `${dynamicBottom}%`, 'important');
+                    clubSwipeElement.style.setProperty('bottom', `${dynamicBottom}%`, 'important'); // Add this line: Locks ALL clubs to follow ball height
 
                     if (activeClub.name === 'Putter') {
-                        const putterOffset = isMobileClubHeight ? -2.4 : -1.0;
-                        const putterBottom = dynamicBottom + putterOffset;
+                        // 2. Adjust up/down height offset here (- 6.0 pulls it down, - 2.0 pushes it up):
+                        const putterBottom = dynamicBottom - 1.00;
                         clubSwipeElement.style.setProperty('bottom', `${putterBottom}%`, 'important');
                         clubSwipeElement.style.setProperty('left', putterCenteredLeft, 'important');
-                       const putterScale = getPuttingAddressPutterScale(ballOnGreen, dynamicBottom);
+                        const putterScale = getPuttingAddressPutterScale(ballOnGreen);
                         clubSwipeElement.style.setProperty('--putter-scale', putterScale);
                         clubSwipeElement.style.setProperty('transform', `rotate(0deg) scale(${putterScale})`, 'important');
                     } else {
-                        const mobileFairwayYOffset = (isMobileClubHeight && isOffTeeBox) ? 1 : 0;
-                        clubSwipeElement.style.setProperty('bottom', `${dynamicBottom + mobileFairwayYOffset}%`, 'important');
-                        if (isMobileClubHeight && clubTypeClass === 'iron') {
-                            clubSwipeElement.style.setProperty('left', isOffTeeBox ? 'calc(50% - 50px)' : 'calc(50% - 45px)', 'important');
+                        clubSwipeElement.style.setProperty('bottom', `${dynamicBottom}%`, 'important');
+                    const isMobileClub = window.innerWidth <= 768 || window.innerWidth / window.innerHeight < 1;
+                        if (isMobileClub && clubTypeClass === 'iron') {
+                            clubSwipeElement.style.setProperty('left', isOffTeeBox ? 'calc(50% - 48px)' : 'calc(50% - 44px)', 'important');
                         } else {
                             clubSwipeElement.style.left = '';
                         }
-                        const isMobileClub = window.innerWidth <= 768 || window.innerWidth / window.innerHeight < 1;
                         const onTee = teeBox && teeBox.visible;
                         const inSand = physics && physics.isBallInSand();
                         const camToBall = camera.position.distanceTo(ball.position);
@@ -4235,7 +4979,6 @@ if (teeBox && teeBox.visible) {
                             clubSwipeElement.style.transform = '';
                         }
                     }
-                
                 } else if (input.state === 'PULLBACK') {
                     clubSwipeElement.className = `pullback-stance ${clubTypeClass} ${clubNameClass}${aimClass}`;
 
@@ -5040,17 +5783,10 @@ function init() {
         if (input) { input.aimAngleOffset = 0; input.isAimMode = false; }
 
         // FIXED: Capture if the ball is struck off the tee box before hiding its template mesh structure
-       const isOffTee = teeBox && teeBox.visible;
-        window.wasStruckFromTee = !!isOffTee;
+        const isOffTee = teeBox && teeBox.visible;
 
+        if (teeBox) teeBox.visible = false;
         if (golfTee) golfTee.visible = false;
-        if (teeBox && isOffTee) {
-            setTimeout(() => {
-                if (teeBox && physics && physics.isMoving) {
-                    teeBox.visible = false;
-                }
-            }, 1800);
-        }
         tracerPoints = [];
 
 
@@ -5800,13 +6536,6 @@ function updateGreenGrid() {
     gridTexture.needsUpdate = true;
 }
 
-function getHoleConfigYards(holeConfig) {
-    if (!holeConfig || !holeConfig.waypoints || holeConfig.waypoints.length < 2) return 0;
-    const pts = holeConfig.waypoints.map(wp => new THREE.Vector3(wp.x, wp.y || 0, wp.z));
-    const curve = new THREE.CatmullRomCurve3(pts);
-    return Math.round(curve.getLength() * COURSE_YARDS_PER_UNIT);
-}
-
 
 function showScorecard() {
     const overlay = document.getElementById('scorecardOverlay');
@@ -5849,9 +6578,11 @@ function showScorecard() {
                 if (score <= par) scoreClass = ' class="scorecard-highlight"';
             } else if (HOLES_CONFIG[i]) {
                 par = HOLES_CONFIG[i].par || '---';
-               if (HOLES_CONFIG[i].waypoints) {
+                if (HOLES_CONFIG[i].waypoints) {
                     const wp = HOLES_CONFIG[i].waypoints;
-                    yards = getHoleConfigYards(HOLES_CONFIG[i]);
+                    const dx = wp[wp.length - 1].x - wp[0].x;
+                    const dz = wp[wp.length - 1].z - wp[0].z;
+                    yards = Math.round(Math.sqrt(dx * dx + dz * dz) * 2.76923);
                 }
             }
 
@@ -5890,9 +6621,11 @@ function showScorecard() {
                 if (score <= par) scoreClass = ' class="scorecard-highlight"';
             } else if (HOLES_CONFIG[i]) {
                 par = HOLES_CONFIG[i].par || '---';
-             if (HOLES_CONFIG[i].waypoints) {
+                if (HOLES_CONFIG[i].waypoints) {
                     const wp = HOLES_CONFIG[i].waypoints;
-                    yards = getHoleConfigYards(HOLES_CONFIG[i]);
+                    const dx = wp[wp.length - 1].x - wp[0].x;
+                    const dz = wp[wp.length - 1].z - wp[0].z;
+                    yards = Math.round(Math.sqrt(dx * dx + dz * dz) * 2.76923);
                 }
             }
 
