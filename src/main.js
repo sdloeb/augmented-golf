@@ -2389,19 +2389,10 @@ const shadowObstacles = (physics && physics.obstacles)
                 if (!sand.userData.isPolygon) {
                     const rLimit = (sand.userData.radius || 5) + 3.5;
                     if (Math.abs(worldX - sand.position.x) > rLimit || Math.abs(worldZ - sand.position.z) > rLimit) return;
-                } else {
-                    // Precompute and cache polygon hazard bounding box bounds
-                    if (!sand.userData.fastBox) {
-                        let sMinX = Infinity, sMaxX = -Infinity, sMinZ = Infinity, sMaxZ = -Infinity;
-                        sand.userData.points.forEach(p => {
-                            if (p.x < sMinX) sMinX = p.x; if (p.x > sMaxX) sMaxX = p.x;
-                            if (p.z < sMinZ) sMinZ = p.z; if (p.z > sMaxZ) sMaxZ = p.z;
-                        });
-                        sand.userData.fastBox = { minX: sMinX - 3.5, maxX: sMaxX + 3.5, minZ: sMinZ - 3.5, maxZ: sMaxZ + 3.5 };
-                    }
-                    const b = sand.userData.fastBox;
-                    if (worldX < b.minX || worldX > b.maxX || worldZ < b.minZ || worldZ > b.maxZ) return;
-                }
+               } else {
+            const b = sand.userData.fastBox;
+            if (b && (worldX < b.minX || worldX > b.maxX || worldZ < b.minZ || worldZ > b.maxZ)) return;
+        }
 
                 if (sand.userData && sand.userData.isPolygon) {
                     // High-performance Point-in-Polygon check to carve visual grass/fairway meshes
