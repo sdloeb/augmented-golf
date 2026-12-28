@@ -6317,22 +6317,7 @@ function init() {
         document.body.style.zoom = 1.0;
     }, { passive: false });
 
-    // 2. STOPS MULTI-TOUCH CODES: Chokes 2-finger contact before iOS can scale the view
-    document.addEventListener('touchstart', (e) => {
-        if (e.touches.length > 1) {
-            e.stopPropagation();
-            e.preventDefault();
-        }
-    }, { passive: false });
-
-    // 3. Blocks background page sliding, dragging, and monitors unexpected scale shifts
-    document.addEventListener('touchmove', (e) => {
-        if (e.touches.length > 1 || (e.scale && e.scale !== 1)) {
-            e.preventDefault();
-        } else if (!e.target.closest('.club-option') && !e.target.closest('#overheadBtn')) {
-            e.preventDefault();
-        }
-    }, { passive: false });
+   
 
     // 4. Blocks accidental double-tap native page zooms
     let lastTouchEnd = 0;
@@ -6355,7 +6340,7 @@ init();
 // ==========================================================================
 // CLICK-TO-COORDINATE DEBUGGER (Set to false to turn off)
 // ==========================================================================
-const DEBUG_CLICK_COORDS = true;
+const DEBUG_CLICK_COORDS = false;
 
 window.addEventListener('keydown', (e) => {
     if (!ball || !physics || isSinking) return;
