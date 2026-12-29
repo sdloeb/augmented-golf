@@ -1080,8 +1080,9 @@ export const HOLES_CONFIG = {
         greenShape: 'wavy', // non-circle: kidney / oval / wavy are the shaped greens
         horizonTheme: 'forest',
         theme: 'forest',
-        treeScale: 3.6,
-        treeHeightScale: 1.55,
+        treeScale: 2.4,
+        treeHeightScale: 1.35,
+        treeTrunkScale: 0.75,
 
         // Three distinct putting shelves along the approach (front low, middle, back high)
         slopeProfile: {
@@ -1173,7 +1174,7 @@ export const HOLES_CONFIG = {
             { x: -40.0, z: -30.0 }, { x: -24.0, z: -34.0 }, { x: -32.0, z: -36.0 }, { x: -24.0, z: -42.0 },
             { x: -32.0, z: -44.0 }, { x: -40.0, z: -46.0 }, { x: -24.0, z: -50.0 }, { x: -32.0, z: -52.0 },
             { x: -24.0, z: -58.0 }, { x: -32.0, z: -60.0 }, { x: -40.0, z: -62.0 }, { x: -24.0, z: -66.0 },
-            { x: -32.0, z: -68.0 }, { x: -24.0, z: -74.0 }, { x: -32.0, z: -76.0 }, { x: -40.0, z: -78.0 },
+           
             { x: -24.0, z: -82.0 }, { x: -32.0, z: -84.0 }, { x: -24.0, z: -90.0 }, { x: -32.0, z: -92.0 },
             { x: -40.0, z: -94.0 }, { x: -24.0, z: -98.0 }, { x: -32.0, z: -100.0 }, { x: -40.0, z: -104.0 },
             // Interior forest in the dogleg (kept off the second fairway and green)
@@ -1181,8 +1182,7 @@ export const HOLES_CONFIG = {
             { x: -64.0, z: -62.0 }, { x: -72.0, z: -61.0 }, { x: -32.0, z: -70.0 }, { x: -40.0, z: -69.0 },
             { x: -48.0, z: -70.0 }, { x: -56.0, z: -69.0 }, { x: -64.0, z: -70.0 }, { x: -72.0, z: -69.0 },
             { x: -40.0, z: -78.0 }, { x: -48.0, z: -77.0 }, { x: -56.0, z: -78.0 }, { x: -64.0, z: -77.0 },
-            { x: -72.0, z: -78.0 }, { x: -48.0, z: -86.0 }, { x: -56.0, z: -85.0 }, { x: -64.0, z: -86.0 },
-            { x: -72.0, z: -85.0 }, { x: -48.0, z: -94.0 }, { x: -56.0, z: -93.0 }, { x: -64.0, z: -94.0 },
+            
             { x: -72.0, z: -93.0 }, { x: -56.0, z: -102.0 }, { x: -64.0, z: -101.0 }, { x: -72.0, z: -102.0 },
             { x: -60.0, z: -110.0 }, { x: -68.0, z: -111.0 }, { x: -76.0, z: -110.0 }, { x: -66.0, z: -118.0 },
             { x: -74.0, z: -119.0 },

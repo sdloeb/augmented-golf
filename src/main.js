@@ -2896,8 +2896,11 @@ const shadowObstacles = (physics && physics.obstacles)
 
             const randomScale = (pt.scale || currentHoleConfig.treeScale || 3.8) * tierMultiplier;
             const heightScale = currentHoleConfig.treeHeightScale || 1.0;
-            const calculatedTrunkRad = 0.32 * randomScale;
+            // --- START PASTE: main.js (apply per-hole treeTrunkScale) ---
+            const trunkScale = currentHoleConfig.treeTrunkScale || 1.0;
+            const calculatedTrunkRad = 0.32 * randomScale * trunkScale;
             const calculatedTrunkH = 1.0 * randomScale * heightScale;
+// --- END PASTE: main.js ---
             const calculatedFoliageRad = 1.35 * randomScale;
 
             // Flared oak trunk: wider base tapering up to the main crotch of the tree
