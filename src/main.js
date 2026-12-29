@@ -3844,31 +3844,33 @@ function animate() {
                 strokeCount++;
                 document.getElementById('strokeText').innerText = strokeCount;
 
+             // --- START PASTE: main.js (Change 3a - bush trap penalty notice) ---
                 setTimeout(() => {
                     ball.visible = true;
-                    alert("One stroke penalty! 🍃 Your ball got stuck in a bush.");
+                    window.showPenaltyNotice("One stroke penalty! 🍃 Your ball got stuck in a bush.", () => {
+                        ball.position.x = physics.bushResetX;
+                        ball.position.z = physics.bushResetZ;
+                        ball.position.y = physics.getGroundHeight(ball.position.x, ball.position.z) + 0.25;
+                        ball.visible = true;
 
-                    ball.position.x = physics.bushResetX;
-                    ball.position.z = physics.bushResetZ;
-                    ball.position.y = physics.getGroundHeight(ball.position.x, ball.position.z) + 0.25;
-                    ball.visible = true;
+                        const dirX = holePosition.x - ball.position.x;
+                        const dirZ = holePosition.z - ball.position.z;
+                        const length = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
+                        const backX = -(dirX / length) * 7.5;
+                        const backZ = -(dirZ / length) * 7.5;
+                        cameraTargetPos.set(ball.position.x + backX, ball.position.y + 1.8, ball.position.z + backZ);
+                        cameraLookAt.set(ball.position.x + (dirX / length) * 12.0, ball.position.y, ball.position.z + (dirZ / length) * 12.0);
 
-                    const dirX = holePosition.x - ball.position.x;
-                    const dirZ = holePosition.z - ball.position.z;
-                    const length = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
-                    const backX = -(dirX / length) * 7.5;
-                    const backZ = -(dirZ / length) * 7.5;
-                    cameraTargetPos.set(ball.position.x + backX, ball.position.y + 1.8, ball.position.z + backZ);
-                    cameraLookAt.set(ball.position.x + (dirX / length) * 12.0, ball.position.y, ball.position.z + (dirZ / length) * 12.0);
-
-                    updateDistanceDisplay();
+                        updateDistanceDisplay();
+                    });
                 }, 30);
+// --- END PASTE: main.js (Change 3a) ---
             }
         }
         physicsAccumulator -= FIXED_TIMESTEP;
     }
 
-    // FIXED: Dynamic out-of-bounds boundary check based on distance to the hole's centerline track
+    
     // FIXED: Dynamic out-of-bounds boundary check synchronized perfectly to our visual stake lines
     let isOutOfBounds = false;
     if (physics) {
@@ -3916,45 +3918,47 @@ function animate() {
         strokeCount++;
         document.getElementById('strokeText').innerText = strokeCount;
 
+       // --- START PASTE: main.js (Change 3b - OOB penalty notice) ---
         setTimeout(() => {
-            alert(`Out of Bounds! 🏳️ One stroke penalty. Dropping back where you last hit.`);
+            window.showPenaltyNotice("Out of Bounds! 🏳️ One stroke penalty. Dropping back where you last hit.", () => {
+                ball.position.x = window.shotStartX !== undefined ? window.shotStartX : 0;
+                ball.position.z = window.shotStartZ !== undefined ? window.shotStartZ : 10;
+                const ballRadius = 0.25 * ball.scale.x;
+                const terrainH = physics.getGroundHeight(ball.position.x, ball.position.z);
+                let obRestY = terrainH + ballRadius;
 
-            ball.position.x = window.shotStartX !== undefined ? window.shotStartX : 0;
-            ball.position.z = window.shotStartZ !== undefined ? window.shotStartZ : 10;
-            const ballRadius = 0.25 * ball.scale.x;
-            const terrainH = physics.getGroundHeight(ball.position.x, ball.position.z);
-            let obRestY = terrainH + ballRadius;
+                if (physics.currentSurface === 'Sand Trap' || physics.isBallInSand()) {
+                    obRestY = terrainH + 0.02 + ballRadius - 0.025;
+                } else if (physics.currentSurface === 'Rough') {
 
-            if (physics.currentSurface === 'Sand Trap' || physics.isBallInSand()) {
-                obRestY = terrainH + 0.02 + ballRadius - 0.025;
-            } else if (physics.currentSurface === 'Rough') {
-
-            }
-            ball.position.y = obRestY;
-            ball.visible = true;
-
-            if (teeBox && window.shotStartZ !== undefined && window.shotStartZ > 5.0) {
-                teeBox.visible = true;
-                if (golfTee) {
-                    golfTee.position.set(ball.position.x, physics.getGroundHeight(ball.position.x, ball.position.z) + 0.131, ball.position.z);
-                    golfTee.visible = true;
                 }
-            }
+                ball.position.y = obRestY;
+                ball.visible = true;
 
-            // Re-align the camera safely behind the ball looking toward the hole cup
-            const dirX = holePosition.x - ball.position.x;
-            const dirZ = holePosition.z - ball.position.z;
-            const length = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
-            const backX = -(dirX / length) * 7.5;
-            const backZ = -(dirZ / length) * 7.5;
-            cameraTargetPos.set(ball.position.x + backX, ball.position.y + 1.8, ball.position.z + backZ);
-            cameraLookAt.set(ball.position.x + (dirX / length) * 12.0, ball.position.y, ball.position.z + (dirZ / length) * 12.0);
+                if (teeBox && window.shotStartZ !== undefined && window.shotStartZ > 5.0) {
+                    teeBox.visible = true;
+                    if (golfTee) {
+                        golfTee.position.set(ball.position.x, physics.getGroundHeight(ball.position.x, ball.position.z) + 0.131, ball.position.z);
+                        golfTee.visible = true;
+                    }
+                }
 
-            // Re-verify the stroke UI display text is forced visible after the alert closes
-            document.getElementById('strokeText').innerText = strokeCount;
-            updateDistanceDisplay();
-            isOutOfBoundsResetting = false;
+                // Re-align the camera safely behind the ball looking toward the hole cup
+                const dirX = holePosition.x - ball.position.x;
+                const dirZ = holePosition.z - ball.position.z;
+                const length = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
+                const backX = -(dirX / length) * 7.5;
+                const backZ = -(dirZ / length) * 7.5;
+                cameraTargetPos.set(ball.position.x + backX, ball.position.y + 1.8, ball.position.z + backZ);
+                cameraLookAt.set(ball.position.x + (dirX / length) * 12.0, ball.position.y, ball.position.z + (dirZ / length) * 12.0);
+
+                // Re-verify the stroke UI display text is forced visible after the notice closes
+                document.getElementById('strokeText').innerText = strokeCount;
+                updateDistanceDisplay();
+                isOutOfBoundsResetting = false;
+            });
         }, 30);
+// --- END PASTE: main.js (Change 3b) ---
         return;
     }
 
@@ -4399,14 +4403,15 @@ function animate() {
        const { portraitRatio } = getViewportFraming();
         const scaleFactor = Math.pow(portraitRatio, 0.35);
         // Keep tee ball size as-is; scale the rest of the hole down to match the club in image_46101d.jpg.
+    // --- START PASTE: main.js (Change 1 - duplicate onGreen branch) ---
         if (teeBox && teeBox.visible) {
             ballTargetScale = isMobile ? 0.35 : 0.35;
         } else if (onGreen) {
-    } else if (onGreen) {
             ballTargetScale = (currentClub && currentClub.name === 'Putter')
                 ? getPuttingAddressBallScale()
                 : 0.14 * scaleFactor;
-        }else if (isChippingClose && !isSand) {
+        } else if (isChippingClose && !isSand) {
+// --- END PASTE: main.js (Change 1) ---
             ballTargetScale = 0.14 * scaleFactor;
         } else {
             ballTargetScale = (isSand ? 0.26 : 0.27) * scaleFactor;
@@ -4491,11 +4496,11 @@ function animate() {
 
     const currentClub = input ? input.getClubInfo() : null;
     // Expands the circle check to include the fringe boundary if holding the Putter
+   // --- START PASTE: main.js (Change 2 - remove unused isCamOnGreen) ---
+   // --- START PASTE: main.js (restore isCamOnGreen) ---
     const isBallInGreenCircle = bgDist < bgActiveR || (currentClub && currentClub.name === 'Putter' && bgDist <= bgActiveR + 2.5);
     const isCamOnGreen = isBallInGreenCircle;
-    // === PASTE THIS REPLACEMENT CODE BLOCK ===
-    // 1. DEFAULT SPEED: Set to 0.25 when stationary so the camera instantly snaps into the address 
-    // position behind the ball the moment it stops, completely removing the "too far away to hit" delay lag.
+// --- END PASTE: main.js ---
     let activeCameraSpeed = physics.isMoving ? 0.03 : 0.04;
 
     // FIXED: Responsive chase speed (0.035 instead of 0.005) allows camera to slow down precisely WITH the ball on bounce impact
