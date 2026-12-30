@@ -120,138 +120,73 @@ if (sand.userData && sand.userData.isPolygon) {
 
 function applyRoughHeight(calculatedHeightIn, targetMesh, floor, floorHeight, distToGreenCenter, fringeOuterR, activeRadius, currentHoleConfig) {
     let calculatedHeight = calculatedHeightIn;
-    // Render the rough floor geometry
     if (targetMesh === floor) {
         calculatedHeight = floorHeight;
-
         const islandSink = islandGreenSink(currentHoleConfig && currentHoleConfig.fairwayMask);
         if (islandSink && distToGreenCenter < fringeOuterR + islandSink) {
             calculatedHeight -= islandSink;
-        } else if (distToGreenCenter < activeRadius) {
-            calculatedHeight -= 1.15;
         } else if (distToGreenCenter < fringeOuterR) {
             const tUnder = THREE.MathUtils.clamp((fringeOuterR - distToGreenCenter) / FRINGE_WIDTH_UNITS, 0, 1);
             const smoothUnder = tUnder * tUnder * (3 - 2 * tUnder);
-            calculatedHeight -= smoothUnder * 1.15;
+            calculatedHeight -= smoothUnder * 0.18;
         }
-
     }
-
-
     return calculatedHeight;
 }
 
 function applyFairwayHeight(calculatedHeightIn, targetMesh, fairway, uvAttr, i, physics, currentHoleConfig, worldX, worldZ, floorHeight, vertexAngle, distToGreenCenter, distanceToPath, fW, approachDot, fairwayExcess, insideSandZone) {
     let calculatedHeight = calculatedHeightIn;
     if (targetMesh === fairway) {
-        // Dynamically curve mow lines along the fairway centerline path
         if (uvAttr && physics && physics.fairwayPoints && physics.fairwayPoints.length > 1) {
             const points = physics.fairwayPoints;
-            let minDistSq = Infinity;
-            let closestIdx = 0;
-            const step = 4;
-            for (let j = 0; j < points.length; j += step) {
+            let minDistSq = Infinity, closestIdx = 0;
+            for (let j = 0; j < points.length; j += 4) {
                 const pt = points[j];
                 const dSq = (worldX - pt.x) * (worldX - pt.x) + (worldZ - pt.z) * (worldZ - pt.z);
-                if (dSq < minDistSq) {
-                    minDistSq = dSq;
-                    closestIdx = j;
-                }
+                if (dSq < minDistSq) { minDistSq = dSq; closestIdx = j; }
             }
             const p = points[closestIdx];
             const pNext = points[Math.min(points.length - 1, closestIdx + 2)];
             const pPrev = points[Math.max(0, closestIdx - 2)];
-            let tanX = pNext.x - pPrev.x;
-            let tanZ = pNext.z - pPrev.z;
+            const tanX = pNext.x - pPrev.x, tanZ = pNext.z - pPrev.z;
             const tanLen = Math.sqrt(tanX * tanX + tanZ * tanZ) || 1;
-            const perpX = -tanZ / tanLen;
-            const perpZ = tanX / tanLen;
-            const signedDist = (worldX - p.x) * perpX + (worldZ - p.z) * perpZ;
+            const signedDist = (worldX - p.x) * (-tanZ / tanLen) + (worldZ - p.z) * (tanX / tanLen);
             uvAttr.setX(i, signedDist / 5.5);
         }
         const isCustomHole = currentHoleConfig && currentHoleConfig.waypoints;
         const activeR = window.getGreenRadiusAtAngle(vertexAngle, window.activeGreenRadius || 12.0, window.activeGreenShape || 'circle');
         const fringeR = fringeOuterRadius(activeR);
         const hiddenFairwayH = floorHeight - 0.10;
-        const mask = currentHoleConfig && currentHoleConfig.fairwayMask;
-        const meetsGreen = !mask || (mask.meetGreen !== false && !mask.islandGreenSink);
-     // Distance in front of the green center. Positive toward the tee.
-        const frontSpan = Math.max(0, -approachDot);
-        // Keep a wide approach throat into the fringe/green instead of pinching to a narrow point
-        // that stair-steps across terrain grid quads.
-        const tongue = Math.min(fW, Math.max(fW * 0.72, activeR * 0.75));
-        const mouthStart = fringeR + 8;
-        let visibleHalf = fW;
-        if (meetsGreen && frontSpan < mouthStart) {
-            if (frontSpan <= activeR * 0.5) {
-                visibleHalf = tongue * 0.5;
-            } else if (frontSpan <= fringeR) {
-                const t = (frontSpan - activeR * 0.5) / Math.max(0.001, fringeR - activeR * 0.5);
-                const s = t * t * (3 - 2 * t);
-                visibleHalf = THREE.MathUtils.lerp(tongue * 0.5, tongue, s);
-            } else {
-                const u = (frontSpan - fringeR) / Math.max(0.001, mouthStart - fringeR);
-                const s = u * u * (3 - 2 * u);
-                visibleHalf = THREE.MathUtils.lerp(tongue, fW, s);
-            }
-        }
-        const inMouth = meetsGreen && approachDot <= 0 && visibleHalf > 0.4 && distanceToPath <= visibleHalf;
-        const besideGreen = meetsGreen && approachDot <= 0 && frontSpan < mouthStart && !inMouth;
-        const behindGreen = approachDot > 0;
-
-        // Boundary checks for fairway corridor
-        const isOutsideFairwayBounds = isFairwayHidden(
-            currentHoleConfig && currentHoleConfig.fairwayMask,
-            worldX,
-            worldZ,
-            isCustomHole
-        ); if (isOutsideFairwayBounds) {
+        const isOutsideFairwayBounds = isFairwayHidden(currentHoleConfig && currentHoleConfig.fairwayMask, worldX, worldZ, isCustomHole);
+        if (isOutsideFairwayBounds) {
             calculatedHeight = hiddenFairwayH;
-        } else if (besideGreen || behindGreen) {
-            calculatedHeight = floorHeight - 1.20;
         } else if (distToGreenCenter < fringeR) {
+            const mask = currentHoleConfig && currentHoleConfig.fairwayMask;
+            const meetsGreen = !mask || (mask.meetGreen !== false && !mask.islandGreenSink);
             const buriedH = floorHeight - 0.45;
-            // Fairway quads are about 1.3 units. The collar is 1 unit, so a 1.20
-            // cliff at the green edge rises through the fringe as a jagged stripe.
-            const deepInside = activeR - 1.4;
             let meetH = floorHeight;
-            if (distToGreenCenter < deepInside) {
-                meetH = floorHeight - 1.20;
-            } else if (inMouth) {
-                const tUnder = Math.max(0, Math.min(1, (fringeR - distToGreenCenter) / FRINGE_WIDTH_UNITS));
-                const smoothUnder = tUnder * tUnder * (3 - 2 * tUnder);
-                meetH = THREE.MathUtils.lerp(floorHeight - 0.035, floorHeight - 0.22, smoothUnder);
-            } else if (distToGreenCenter < activeR) {
-                meetH = floorHeight - 1.20;
-            } else {
-                const tTuckFringe = Math.max(0, Math.min(1, (fringeR - distToGreenCenter) / FRINGE_WIDTH_UNITS));
-                const smoothFringeTuck = tTuckFringe * tTuckFringe * (3 - 2 * tTuckFringe);
+            const tTuckFringe = Math.max(0, Math.min(1, (fringeR - distToGreenCenter) / FRINGE_WIDTH_UNITS));
+            const smoothFringeTuck = tTuckFringe * tTuckFringe * (3 - 2 * tTuckFringe);
+            if (distToGreenCenter < activeR) {
+                const tTuck = Math.max(0, Math.min(1, (activeR - distToGreenCenter) / 1.0));
+                meetH = THREE.MathUtils.lerp(floorHeight, buriedH, tTuck * tTuck * (3 - 2 * tTuck));
+            } else if (!meetsGreen || approachDot > 0) {
                 meetH = THREE.MathUtils.lerp(floorHeight, buriedH, smoothFringeTuck);
             }
-            if (inMouth) {
-                calculatedHeight = meetH;
-            } else {
-                const corridorExcess = Math.max(0, distanceToPath - fW);
-                const edgeSoft = meetsGreen ? 2.5 : 1.0;
-                const tOut = THREE.MathUtils.clamp(corridorExcess / edgeSoft, 0, 1);
-                const smoothOut = tOut * tOut * (3 - 2 * tOut);
-                calculatedHeight = THREE.MathUtils.lerp(meetH, buriedH, smoothOut);
-            }
-       
+            const corridorExcess = Math.max(0, distanceToPath - fW);
+            const edgeSoft = meetsGreen ? 2.5 : 1.0;
+            const tOut = THREE.MathUtils.clamp(corridorExcess / edgeSoft, 0, 1);
+            calculatedHeight = THREE.MathUtils.lerp(meetH, buriedH, tOut * tOut * (3 - 2 * tOut));
+        } else if (approachDot > 0) {
+            calculatedHeight = hiddenFairwayH;
         } else {
             const tEdge = THREE.MathUtils.clamp(fairwayExcess / 4.5, 0, 1);
-            const smoothEdge = THREE.MathUtils.smoothstep(tEdge, 0, 1);
-            calculatedHeight = THREE.MathUtils.lerp(floorHeight, hiddenFairwayH, smoothEdge);
+            calculatedHeight = THREE.MathUtils.lerp(floorHeight, hiddenFairwayH, THREE.MathUtils.smoothstep(tEdge, 0, 1));
         }
-
-
-        if (buryFairwayInSand(currentHoleConfig && currentHoleConfig.fairwayMask)) {
-            if (insideSandZone) calculatedHeight = hiddenFairwayH;
+        if (buryFairwayInSand(currentHoleConfig && currentHoleConfig.fairwayMask) && insideSandZone) {
+            calculatedHeight = hiddenFairwayH;
         }
-
-
     }
-
     return calculatedHeight;
 }
 
