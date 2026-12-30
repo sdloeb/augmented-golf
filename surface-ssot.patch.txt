@@ -1,0 +1,138 @@
+--- a/src/HoleLayout.js
++++ b/src/HoleLayout.js
+@@ -1,6 +1,9 @@
+ /**
+  * Reads fairwayMask / terrain / customOOB / water off a hole config so
+  * main.js and PhysicsEngine do not branch on hole numbers for layout.
+  */
++import { FRINGE_WIDTH_UNITS, greenRadiusAt } from './PuttingSystem.js';
++import { sandPhysics, waterPhysics } from './HazardFactory.js';
+ 
+ const lerp = (a, b, t) => a + (b - a) * t;
+ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+@@ -395,3 +398,66 @@ export function getActiveHoleOB(config, gz) {
+         backOB: 30.0
+     };
+ }
++
++// Single source of truth for surface classification shared by physics and terrain meshes.
++export function classifyCourseSurface(opts) {
++    const {
++        x,
++        z,
++        greenCenterX = 0,
++        greenCenterZ = -55,
++        fairwayWidth = 9.0,
++        fairwayMask = null,
++        approachDirX,
++        approachDirZ,
++        distanceToSpline = Infinity,
++        sandTraps = [],
++        waterHazards = [],
++        holeConfig = null,
++        isPutting = false
++    } = opts || {};
++
++    const relX = x - greenCenterX;
++    const relZ = z - greenCenterZ;
++    const distToGreen = Math.hypot(relX, relZ);
++    const angle = Math.atan2(-relZ, relX);
++    const baseR = (typeof window !== 'undefined' && window.activeGreenRadius != null)
++        ? window.activeGreenRadius
++        : 12.0;
++    const shape = (typeof window !== 'undefined' && window.activeGreenShape)
++        ? window.activeGreenShape
++        : 'circle';
++    const activeRadius = greenRadiusAt(angle, baseR, shape);
++    const onGreen = distToGreen < activeRadius;
++    const onFringe = !onGreen && distToGreen <= activeRadius + FRINGE_WIDTH_UNITS;
++
++    let inSand = false;
++    for (let i = 0; i < sandTraps.length; i++) {
++        const hit = sandPhysics(sandTraps[i], x, z);
++        if (hit && hit.inside) { inSand = true; break; }
++    }
++
++    let inWater = false;
++    for (let i = 0; i < waterHazards.length; i++) {
++        const hit = waterPhysics(waterHazards[i], x, z);
++        if (hit && hit.inside) { inWater = true; break; }
++    }
++
++    const approachDot = (approachDirX !== undefined && approachDirZ !== undefined)
++        ? (relX * approachDirX + relZ * approachDirZ)
++        : -999;
++    const isPastFairway = onGreen || (approachDot + (distToGreen - activeRadius) * 0.5 > 0);
++    const activeFW = fairwayWidthAt(fairwayMask, z, fairwayWidth) + 0.50;
++    const onFairway = !onGreen && !onFringe && !inSand && !isPastFairway
++        && distanceToSpline <= activeFW
++        && isWithinFairwayZ(fairwayMask, z);
++
++    let surface = 'Rough';
++    if (inSand) surface = 'Sand Trap';
++    else if (onGreen) surface = 'Green';
++    else if (onFringe) surface = 'Fringe';
++    else if (onFairway) surface = 'Fairway';
++
++    const puttingActive = isPutting && (onGreen || onFringe);
++    return { surface, onGreen, onFringe, onFairway, inSand, inWater, activeRadius, activeFW, puttingActive };
++}
+--- a/src/PhysicsEngine.js
++++ b/src/PhysicsEngine.js
+@@ -1,6 +1,7 @@
+ import {
+     evaluateCourseHeight,
+     applyGreenComplex,
+     greenRippleHeight,
+     isWithinFairwayZ,
+     fairwayWidthAt,
+     FAIRWAY_START_Z,
+     getWaterCliff,
+     getCliffPathCenter,
+-    getCliffEdgeX
++    getCliffEdgeX,
++    classifyCourseSurface
+ } from './HoleLayout.js';
+@@ -264,17 +265,26 @@ export class PhysicsEngine {
+         const gX = this.ball.position.x - this.greenCenterX;
+         const gZ = this.ball.position.z - this.greenCenterZ;
+         const ballDist = Math.sqrt(gX * gX + gZ * gZ);
+-        const ballAngle = Math.atan2(-gZ, gX);
+-        const currentGreenR = window.getGreenRadiusAtAngle ? window.getGreenRadiusAtAngle(ballAngle, window.activeGreenRadius || 12.0, window.activeGreenShape || 'circle') : 12.0;
+-        const onGreen = ballDist < currentGreenR;
+-
+-        let inSand = this.isBallInSand();
+-
+-        // FIXED: Balanced ball physics boundaries to perfectly mirror the new clean front apron green visual limits
+         const relX = this.ball.position.x - this.greenCenterX;
+         const relZ = this.ball.position.z - this.greenCenterZ;
+         const distToGreenCenter = Math.sqrt(relX * relX + relZ * relZ);
+         const approachDot = (this.approachDirX !== undefined) ? (relX * this.approachDirX + relZ * this.approachDirZ) : -999;
++        const holeMask = this.holeConfig && this.holeConfig.fairwayMask;
++        const distToSpline = this.getDistanceToSpline(this.ball.position.x, this.ball.position.z);
++        const surfaceInfo = classifyCourseSurface({
++            x: this.ball.position.x,
++            z: this.ball.position.z,
++            greenCenterX: this.greenCenterX,
++            greenCenterZ: this.greenCenterZ,
++            fairwayWidth: this.fairwayWidth,
++            fairwayMask: holeMask,
++            approachDirX: this.approachDirX,
++            approachDirZ: this.approachDirZ,
++            distanceToSpline: distToSpline,
++            sandTraps: this.sandTraps,
++            waterHazards: this.waterHazards,
++            holeConfig: this.holeConfig,
++            isPutting: this.isPutting
++        });
++        const onGreen = surfaceInfo.onGreen;
++        const currentGreenR = surfaceInfo.activeRadius;
++        let inSand = surfaceInfo.inSand;
+ 
+         const relAngle = Math.atan2(-relZ, relX);
+         const activeRadius = window.getGreenRadiusAtAngle ? window.getGreenRadiusAtAngle(relAngle, window.activeGreenRadius || 12.0, window.activeGreenShape || 'circle') : (window.activeGreenRadius || 12.0);
+ 
+         // FIXED: Synchronize physical boundaries with the new visual wide circular throat
+         const isPastFairway = (distToGreenCenter < activeRadius) || (approachDot + (distToGreenCenter - activeRadius) * 0.5 > 0);
+-       const holeMask = this.holeConfig && this.holeConfig.fairwayMask;
+         let activeFW = fairwayWidthAt(holeMask, this.ball.position.z, this.fairwayWidth);
