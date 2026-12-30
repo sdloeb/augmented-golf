@@ -1272,9 +1272,9 @@ function applyHoleWeatherAudio() {
 }
 
 function applyHoleWeather() {
-    const roll = Math.random();
-    isRaining = roll < 0.05;
-    isSnowing = !isRaining && roll < 0.05;
+   const roll = Math.random();
+    isRaining = roll < 0.10;
+    isSnowing = !isRaining && roll < 0.20;
     document.body.classList.toggle('storm-mode', isRaining);
     document.body.classList.toggle('snow-mode', isSnowing);
     applyHoleWeatherAudio();
