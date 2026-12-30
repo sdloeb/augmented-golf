@@ -7,6 +7,7 @@ import { HOLES_CONFIG } from './HolesConfig.js';
 import { WildlifeManager } from './WildlifeManager.js';
 import { disposeObject3D, disposeMeshList } from './Resources.js';
 import { buildHeightField, sampleHeightField } from './HeightField.js';
+import { deformCourseMeshes, deformVisualGreen } from './GroundMesh.js';
 import {
     isFairwayHidden,
     fairwayWidthAt,
@@ -2537,7 +2538,7 @@ const shadowObstacles = (physics && physics.obstacles)
     // Snap the flat water shore dirt borders onto the 3D ground contour heightmap
     waterShores.forEach(shore => {
         if (shore.geometry && shore.geometry.type === 'RingGeometry') {
-            deformCourseMesh(shore, true); // FIXED: Set to true to account for the oval scale properties
+            // Handled by deformCourseMeshes(groundCtx)
         }
     });
 
@@ -3597,9 +3598,21 @@ const shadowObstacles = (physics && physics.obstacles)
         }
     );
 
-    deformCourseMesh(floor, false);
-    deformCourseMesh(fairway, true);
-    sandTraps.forEach(sand => deformCourseMesh(sand, false));
+    const groundCtx = {
+        physics,
+        floor,
+        fairway,
+        green,
+        greenGrid,
+        greenFringe,
+        greenCenterZ,
+        currentHoleConfig,
+        courseHeightField,
+        waterHazards,
+        sandTraps,
+        waterShores
+    };
+    deformCourseMeshes(groundCtx);
 
     const totalDx = ball.position.x - holePosition.x;
     const totalDz = ball.position.z - holePosition.z;

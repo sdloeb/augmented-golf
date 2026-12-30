@@ -493,3 +493,14 @@ export function deformCourse(targetMesh, ctx, useScale = false) {
     if (targetMesh === fairway && uvAttr) uvAttr.needsUpdate = true;
     targetMesh.geometry.computeVertexNormals();
 }
+export function deformCourseMeshes(ctx) {
+    const { floor, fairway, sandTraps = [], waterShores = [] } = ctx;
+    waterShores.forEach(shore => {
+        if (shore.geometry && shore.geometry.type === 'RingGeometry') {
+            deformCourse(shore, ctx, true);
+        }
+    });
+    deformCourse(floor, ctx, false);
+    deformCourse(fairway, ctx, true);
+    sandTraps.forEach(sand => deformCourse(sand, ctx, false));
+}
