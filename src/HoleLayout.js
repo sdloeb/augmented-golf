@@ -8,6 +8,9 @@
  *   { gtX: 24 }           x > 24
  */
 
+import { FRINGE_WIDTH_UNITS, greenRadiusAt } from './PuttingSystem.js';
+import { sandPhysics, waterPhysics } from './HazardFactory.js';
+
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const smooth01 = (t) => {
@@ -528,4 +531,29 @@ export function getActiveHoleOB(config, gz) {
         frontOB: gz - 40.0,
         backOB: 30.0
     };
+}
+
+// Single source of truth for surface classification shared by physics and terrain meshes.
+export function classifyCourseSurface(opts) {
+    const {
+        x, z, greenCenterX = 0, greenCenterZ = -55, fairwayWidth = 9.0,
+        fairwayMask = null, approachDirX, approachDirZ, distanceToSpline = Infinity,
+        sandTraps = [], waterHazards = [], isPutting = false
+    } = opts || {};
+    const relX = x - greenCenterX, relZ = z - greenCenterZ;
+    const distToGreen = Math.hypot(relX, relZ);
+    const angle = Math.atan2(-relZ, relX);
+    const baseR = (typeof window !== 'undefined' && window.activeGreenRadius != null) ? window.activeGreenRadius : 12.0;
+    const shape = (typeof window !== 'undefined' && window.activeGreenShape) ? window.activeGreenShape : 'circle';
+    const activeRadius = greenRadiusAt(angle, baseR, shape);
+    const onGreen = distToGreen < activeRadius;
+    const onFringe = !onGreen && distToGreen <= activeRadius + FRINGE_WIDTH_UNITS;
+    const inSand = sandTraps.some(s => { const h = sandPhysics(s, x, z); return h && h.inside; });
+    const inWater = waterHazards.some(w => { const h = waterPhysics(w, x, z); return h && h.inside; });
+    const approachDot = (approachDirX !== undefined && approachDirZ !== undefined) ? (relX * approachDirX + relZ * approachDirZ) : -999;
+    const isPastFairway = onGreen || (approachDot + (distToGreen - activeRadius) * 0.5 > 0);
+    const activeFW = fairwayWidthAt(fairwayMask, z, fairwayWidth) + 0.50;
+    const onFairway = !onGreen && !onFringe && !inSand && !isPastFairway && distanceToSpline <= activeFW && isWithinFairwayZ(fairwayMask, z);
+    const surface = inSand ? 'Sand Trap' : onGreen ? 'Green' : onFringe ? 'Fringe' : onFairway ? 'Fairway' : 'Rough';
+    return { surface, onGreen, onFringe, onFairway, inSand, inWater, activeRadius, activeFW, puttingActive: isPutting && (onGreen || onFringe) };
 }

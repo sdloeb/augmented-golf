@@ -7,7 +7,8 @@ import {
     FAIRWAY_START_Z,
     getWaterCliff,
     getCliffPathCenter,
-    getCliffEdgeX
+    getCliffEdgeX,
+    classifyCourseSurface
 } from './HoleLayout.js';
 import {
     sandPhysics,
@@ -508,7 +509,21 @@ export class PhysicsEngine {
         const ballDist = Math.sqrt(gX * gX + gZ * gZ);
         const ballAngle = Math.atan2(-gZ, gX);
         const currentGreenR = window.getGreenRadiusAtAngle ? window.getGreenRadiusAtAngle(ballAngle, window.activeGreenRadius || 12.0, window.activeGreenShape || 'circle') : 12.0;
-        const onGreen = ballDist < currentGreenR;
+        const surfaceInfo = classifyCourseSurface({
+            x: this.ball.position.x,
+            z: this.ball.position.z,
+            greenCenterX: this.greenCenterX,
+            greenCenterZ: this.greenCenterZ,
+            fairwayWidth: this.fairwayWidth,
+            fairwayMask: this.holeConfig && this.holeConfig.fairwayMask,
+            approachDirX: this.approachDirX,
+            approachDirZ: this.approachDirZ,
+            distanceToSpline: this.getDistanceToSpline(this.ball.position.x, this.ball.position.z),
+            sandTraps: this.sandTraps,
+            waterHazards: this.waterHazards,
+            isPutting: this.isPutting
+        });
+        const onGreen = surfaceInfo.onGreen;
 
         let inSand = this.isBallInSand();
 
