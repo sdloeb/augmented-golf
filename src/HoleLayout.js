@@ -557,3 +557,22 @@ export function classifyCourseSurface(opts) {
     const surface = inSand ? 'Sand Trap' : onGreen ? 'Green' : onFringe ? 'Fringe' : onFairway ? 'Fairway' : 'Rough';
     return { surface, onGreen, onFringe, onFairway, inSand, inWater, activeRadius, activeFW, puttingActive: isPutting && (onGreen || onFringe) };
 }
+
+export function resolveHoleProfile(holeConfig, holeNumber) {
+    const cfg = holeConfig || {};
+    const hasCustomTrees = !!(cfg.customTrees && cfg.customTrees.length);
+    const isMultiWaypoint = !!(cfg.waypoints && cfg.waypoints.length > 2);
+    const skipRandomScenery = cfg.skipRandomScenery !== undefined
+        ? !!cfg.skipRandomScenery
+        : (holeNumber === 1 || holeNumber === 2 || holeNumber === 3 || hasCustomTrees);
+    const treePlacement = cfg.treePlacement || (holeNumber === 1 ? 'corridor' : (holeNumber === 2 ? 'seeded' : 'random'));
+    const treeAttempts = cfg.treeAttempts !== undefined
+        ? cfg.treeAttempts
+        : (hasCustomTrees ? cfg.customTrees.length
+            : (holeNumber === 3 ? 0
+                : (holeNumber === 2 ? 320
+                    : (holeNumber === 1 ? 90
+                        : (cfg.theme === 'open' ? 12 : (cfg.theme === 'forest' ? 145 : 45))))));
+    const doglegBarrier = cfg.doglegBarrier !== undefined ? !!cfg.doglegBarrier : (holeNumber >= 4 && isMultiWaypoint);
+    return { skipRandomScenery, treePlacement, treeAttempts, doglegBarrier };
+}

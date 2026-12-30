@@ -19,7 +19,8 @@ import {
     getCliffPadding,
     isPointInCustomOOB,
     isCliffOB,
-    skipOOBStakeAt
+    skipOOBStakeAt,
+    resolveHoleProfile
 } from './HoleLayout.js';
 import {
     buildHazard,
@@ -1749,8 +1750,11 @@ function resetEntireGame(advanceHole = false) {
         frontRight: { rx: horizontalOptions[2], rz: verticalOptions[Math.floor(Math.random() * 3)] }
     };
 
+    const holeProfile = resolveHoleProfile(holeConfig, currentHoleNumber);
     if (holeConfig && holeConfig.slopeProfile) {
         generatedSlopeProfile = holeConfig.slopeProfile;
+    } else if (holeProfile.slopeProfile) {
+        generatedSlopeProfile = holeProfile.slopeProfile;
     } else if (currentHoleNumber === 3) {
         generatedSlopeProfile = {
             backLeft: { rx: -0.04, rz: 0.01 },
@@ -2753,7 +2757,7 @@ const shadowObstacles = (physics && physics.obstacles)
 
     // Generate 35 pieces of random scenery scattered along the edges
     for (let i = 0; i < 65; i++) { // Modify this line: increased count to account for skips
-        if (currentHoleNumber === 1 || currentHoleNumber === 2 || currentHoleNumber === 3 || (currentHoleConfig && currentHoleConfig.customTrees)) continue; // Skips random background trees/houses for Holes 1, 2 & 3
+        if (holeProfile.skipRandomScenery) continue;
 
         const x = isHouse ? ((Math.random() > 0.5 ? 1 : -1) * (102 + Math.random() * 13)) : ((Math.random() - 0.5) * 220);
         const z = 15 - Math.random() * (25 + Math.abs(holePosition.z));
@@ -3013,29 +3017,19 @@ const shadowObstacles = (physics && physics.obstacles)
             sceneryObjects.push(sceneryGroup);
         });
     } else {
-        let obstacleAttempts = currentHoleConfig.theme === 'open' ? 12 : (currentHoleConfig.theme === 'forest' ? 145 : 45);
-        // Add this block: 50% chance to turn the rough into a dense forest barrier forcing precise fairway play
-        if (Math.random() < 0.5) {
+        let obstacleAttempts = holeProfile.treeAttempts;
+        if (!currentHoleConfig.customTrees && holeProfile.treePlacement === 'random' && Math.random() < 0.5) {
             obstacleAttempts = 275;
         }
-
-        if (currentHoleNumber === 2) obstacleAttempts = 320;
-        if (currentHoleNumber === 3) obstacleAttempts = 0;
-        if (currentHoleNumber === 1) obstacleAttempts = 90;
-
-        // Strictly target random doglegs (Holes 4 and up) to protect your manual configurations
-        if (currentHoleNumber >= 4 && currentHoleConfig && currentHoleConfig.waypoints && currentHoleConfig.waypoints.length > 2) { // Add this line
-            obstacleAttempts = Math.max(obstacleAttempts, 450);                                 // Add this line
-        }
-        if (currentHoleConfig && currentHoleConfig.customTrees) {
-            obstacleAttempts = currentHoleConfig.customTrees.length;
+        if (holeProfile.doglegBarrier) {
+            obstacleAttempts = Math.max(obstacleAttempts, 450);
         }
 
         for (let i = 0; i < obstacleAttempts; i++) { // Modify this line: replaced 45 with dynamic attempts counter
             // NEW: Creates a deterministic seed specifically for Hole 1 to freeze positions
             let seed = i + 1;
             const localRandom = () => {
-                if (currentHoleNumber === 1) {
+                if (holeProfile.treePlacement === 'corridor') {
                     const x = Math.sin(seed++) * 10000;
                     return x - Math.floor(x);
                 }
@@ -3046,7 +3040,7 @@ const shadowObstacles = (physics && physics.obstacles)
             if (currentHoleConfig && currentHoleConfig.customTrees) {
                 sampleX = currentHoleConfig.customTrees[i].x;
                 sampleZ = currentHoleConfig.customTrees[i].z;
-            } else if (currentHoleNumber === 1) {
+            } else if (holeProfile.treePlacement === 'corridor') {
                 if (i < 60) {
                     // Main tree corridor (Tee to Z = -125.4)
                     const rowPattern = i % 4;
@@ -3080,11 +3074,11 @@ const shadowObstacles = (physics && physics.obstacles)
                 }
             } else {
                 // Standard fallback configuration for alternative holes
-                sampleX = (currentHoleNumber === 2 ? (localRandom() - 0.5) : (Math.random() - 0.5)) * 220;
-                if (currentHoleNumber === 2 && sampleX > 0) {
+                sampleX = (holeProfile.treePlacement === 'seeded' ? (localRandom() - 0.5) : (Math.random() - 0.5)) * 220;
+                if (holeProfile.treePlacement === 'seeded' && sampleX > 0) {
                     sampleX += 35.0;
                 }
-                sampleZ = greenCenterZ + (currentHoleNumber === 2 ? localRandom() : Math.random()) * (10 - greenCenterZ);
+                sampleZ = greenCenterZ + (holeProfile.treePlacement === 'seeded' ? localRandom() : Math.random()) * (10 - greenCenterZ);
             }
             // 1. 25-Yard Safe Zone Check from both Tee box and Hole Pin
             // FIXED: Move isShortcutZone here so the whole function can access it
@@ -3149,11 +3143,11 @@ const shadowObstacles = (physics && physics.obstacles)
                 let fairwayDistance = physics.getDistanceToSpline(sampleX, sampleZ);
 
                 // Allow trees to extend much further out on the right side to climb the new hillside ridge
-                let maxTreeDist = (currentHoleNumber === 2 && sampleX > 0) ? 55.0 : (currentHoleNumber === 1 ? 80.0 : 35.0);
-                let minTreeDist = (currentHoleNumber === 2 && sampleX > 0) ? (physics.fairwayWidth + 14.5) : (currentHoleNumber === 1 ? (physics.fairwayWidth + 2.0) : (physics.fairwayWidth + 6.8));
+                let maxTreeDist = (holeProfile.treePlacement === 'seeded' && sampleX > 0) ? 55.0 : (holeProfile.treePlacement === 'corridor' ? 80.0 : 35.0);
+                let minTreeDist = (holeProfile.treePlacement === 'seeded' && sampleX > 0) ? (physics.fairwayWidth + 14.5) : (holeProfile.treePlacement === 'corridor' ? (physics.fairwayWidth + 2.0) : (physics.fairwayWidth + 6.8));
                 let isShortcutZone = false; // Add this line
                 // Enforce the forest barrier constraint exclusively on procedural dogleg gaps (Hole 4+)
-                if (currentHoleNumber >= 4 && currentHoleConfig && currentHoleConfig.waypoints && currentHoleConfig.waypoints.length > 2) { // Add this line
+                if (holeProfile.doglegBarrier) {
                     const tee = currentHoleConfig.waypoints[0];                                          // Add this line
                     const greenPt = currentHoleConfig.waypoints[currentHoleConfig.waypoints.length - 1]; // Add this line
                     const minX = Math.min(tee.x, greenPt.x) - 15.0;                                      // Add this line
@@ -3166,7 +3160,7 @@ const shadowObstacles = (physics && physics.obstacles)
                 }                                                                                        // Add this line
 
                 // FIXED: Shield Hole 1 from the random rough filters to ensure perfect rows are never skipped
-                if (currentHoleNumber !== 1 && (fairwayDistance <= minTreeDist || (fairwayDistance > maxTreeDist && !isShortcutZone))) {
+                if (holeProfile.treePlacement !== 'corridor' && (fairwayDistance <= minTreeDist || (fairwayDistance > maxTreeDist && !isShortcutZone))) {
                     continue;
                 }
             }
@@ -3174,17 +3168,17 @@ const shadowObstacles = (physics && physics.obstacles)
             const courseHeight = physics.getGroundHeight(sampleX, sampleZ);
             sceneryGroup.position.set(sampleX, courseHeight, sampleZ);
 
-            let generateAsTree = (currentHoleNumber === 1 && i < 60) || (currentHoleNumber === 2) ? true : (localRandom() < 0.5); if (isShortcutZone) generateAsTree = true;
+            let generateAsTree = (holeProfile.treePlacement === 'corridor' && i < 60) || (holeProfile.treePlacement === 'seeded') ? true : (localRandom() < 0.5); if (isShortcutZone) generateAsTree = true;
             if (generateAsTree) {
                 sceneryGroup.userData = { type: 'tree' };
-                let randomScale = currentHoleNumber === 1 ? (6.0 + ((i % 5) * 0.5)) : (currentHoleNumber === 2 ? (5.5 + ((i % 4) * 0.4)) : (3.5 + Math.random() * 1.3));
+                let randomScale = holeProfile.treePlacement === 'corridor' ? (6.0 + ((i % 5) * 0.5)) : (holeProfile.treePlacement === 'seeded' ? (5.5 + ((i % 4) * 0.4)) : (3.5 + Math.random() * 1.3));
                 if (isShortcutZone) randomScale = 7.0 + Math.random() * 2.5; // Add this line: Scales shortcut blocker trees into towering, impenetrable walls
                 let calculatedTrunkRad = 0.18 * randomScale;
                 let calculatedTrunkH = 1.6 * randomScale;
                 let calculatedFoliageRad = 0.9 * randomScale;
 
                 /// Pick a completely random look layout: 0 = Wide Oak, 1 = Tall Fork, 2 = Wind Leaning
-                let treeVersion = currentHoleNumber === 1 ? (i % 3) : (currentHoleNumber === 2 ? 3 : Math.floor(localRandom() * 3));
+                let treeVersion = holeProfile.treePlacement === 'corridor' ? (i % 3) : (holeProfile.treePlacement === 'seeded' ? 3 : Math.floor(localRandom() * 3));
 
                 // Core trunk base used by all tree archetypes
                 let trunkGeo = new THREE.CylinderGeometry(calculatedTrunkRad * 0.7, calculatedTrunkRad, calculatedTrunkH, 8);
